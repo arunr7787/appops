@@ -37,6 +37,10 @@ def run_local():
     assert c.get("/api/search", params={"q": "x"}).status_code == 422
     assert c.post("/api/reindex").json()["docs"] == 7
     assert len(c.get("/api/incidents").json()["incidents"]) == 8
+    d = c.post("/api/incidents/inc-101/diagnose").json()
+    assert d["category"] == "crashloop" and "PAYMENTS_DB_HOST" in d["root_cause"]
+    assert d["citations"][0]["cite"].startswith("crashloop#") and d["fix_plan"] and d["evidence"]
+    assert c.post("/api/incidents/nope/diagnose").status_code == 404
     assert c.get("/api/incidents/nope").status_code == 404
     assert c.get("/api/tools/get_events", params={"incident": "inc-101"}).status_code == 200
     assert c.get("/api/tools/exec", params={"incident": "inc-101"}).status_code == 403
@@ -45,7 +49,7 @@ def run_local():
 
 def run_live():
     s, js = get("/static/app.js")
-    assert s == 200 and "showIncident" in js and "#/incident/" in js
+    assert s == 200 and "showIncident" in js and "#/incident/" in js and "renderDiagnosis" in js
     s, body = get("/health")
     assert s == 200 and '"ok"' in body
     s, html = get("/")

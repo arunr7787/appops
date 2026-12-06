@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+import agent
 import rag
 import tools
 
@@ -39,6 +40,14 @@ def incidents():
 def incident(incident_id: str):
     try:
         return tools.get_incident(incident_id)
+    except KeyError:
+        raise HTTPException(404, "unknown incident")
+
+
+@app.post("/api/incidents/{incident_id}/diagnose")
+def diagnose(incident_id: str):
+    try:
+        return agent.diagnose(incident_id)
     except KeyError:
         raise HTTPException(404, "unknown incident")
 

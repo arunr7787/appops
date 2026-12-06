@@ -1,0 +1,128 @@
+"""Diagnose an incident: call tools -> classify from evidence -> retrieve playbooks -> fix plan."""
+import re
+
+import rag
+import tools
+
+QUERY = {
+    "crashloop": "CrashLoopBackOff previous logs exit code config",
+    "oom": "OOMKilled exit code 137 memory limit",
+    "imagepull": "ImagePullBackOff ErrImagePull image tag registry",
+    "probes": "readiness liveness probe failed path port",
+    "pvc-pending": "PVC Pending storageclass unbound",
+    "sts-volume": "StatefulSet volume Multi-Attach PVC pod stuck",
+    "no-endpoints": "Service no endpoints selector labels",
+}
+
+
+def step(text, cmd=None, mutating=False):
+    return {"text": text, "cmd": cmd, "mutating": mutating}
+
+
+def gather(incident_id):
+    """Pick tools from what the incident has; record why each was called."""
+    inc = tools.get_incident(incident_id)
+    plan = [("get_workload", "what is deployed"), ("list_pods", "pod phase and restarts"),
+            ("get_events", "scheduler and kubelet messages"), ("get_logs", "why the container exits")]
+    if inc["pvc"]:
+        plan.append(("get_pvc", "workload mounts a PVC"))
+    if inc["endpoints"]:
+        plan.append(("get_endpoints", "workload is behind a Service"))
+    calls = []
+    for name, why in plan:
+        calls.append({"tool": name, "why": why, "result": tools.call_tool(name, incident_id)})
+    return inc, calls
+
+
+def by_tool(calls):
+    return {c["tool"]: c["result"] for c in calls}
+
+
+def classify(inc, calls):
+    t = by_tool(calls)
+    events = " | ".join(t["get_events"])
+    wl = t["get_workload"]
+    pods = t["list_pods"]
+    logs = " ".join(t["get_logs"].get("lines", []))
+    name = wl["name"]
+    ns = inc["namespace"]
+
+    if re.search(r"ErrImagePull|ImagePullBackOff|Failed to pull image", events):
+        msg = next(e for e in t["get_events"] if "pull image" in e)
+        return "imagepull", f"The image tag in {name} does not exist in the registry ({wl['image']}).", [
+            ("get_events", msg), ("list_pods", f"{len(pods)} pods in ImagePullBackOff, 0 containers started")], [
+            step("Confirm the tag in the registry or CI release", None),
+            step("Point the Deployment at an existing tag", f"kubectl -n {ns} set image deploy/{name} {name}=<existing-tag>", True),
+            step("Watch the rollout", f"kubectl -n {ns} rollout status deploy/{name}")]
+
+    if "OOMKilled" in events or any(p["reason"] == "OOMKilled" for p in pods):
+        restarts = sum(p["restarts"] for p in pods)
+        return "oom", f"{name} is OOMKilled: working set exceeds its {wl['memory_limit']} memory limit.", [
+            ("get_workload", f"memory limit {wl['memory_limit']}, request {wl['memory_request']}"),
+            ("list_pods", f"{restarts} restarts, reason OOMKilled"), ("get_logs", logs[-120:])], [
+            step("Measure real peak usage during the batch job", f"kubectl -n {ns} top pod -l app={name}"),
+            step("Raise the memory limit (for example 1Gi) and request", f"kubectl -n {ns} set resources deploy/{name} --limits=memory=1Gi --requests=memory=512Mi", True),
+            step("Stream rows instead of loading all of them in memory", None)]
+
+    if "Multi-Attach" in events:
+        pvc = t["get_pvc"][0]
+        return "sts-volume", f"Volume for {pvc['name']} is still attached to {pvc['attached_to']}, so the new pod cannot mount it.", [
+            ("get_events", next(e for e in t["get_events"] if "Multi-Attach" in e)),
+            ("get_pvc", f"{pvc['name']} Bound, {pvc['access_mode']}, attached to {pvc['attached_to']}")], [
+            step("Confirm the old node is gone or drained", "kubectl get nodes"),
+            step("Delete the stale VolumeAttachment so the volume can move", "kubectl delete volumeattachment <attachment-name>", True),
+            step("Delete the stuck pod so the StatefulSet recreates it (never delete the PVC)", f"kubectl -n {ns} delete pod db-0", True)]
+
+    pvcs = t.get("get_pvc")
+    if isinstance(pvcs, list) and any(p["status"] == "Pending" for p in pvcs):
+        p = next(p for p in pvcs if p["status"] == "Pending")
+        return "pvc-pending", f"{p['name']} is Pending because storage class '{p['storage_class']}' does not exist (available: {', '.join(p['available_classes'])}).", [
+            ("get_pvc", f"{p['name']} Pending, class {p['storage_class']}"),
+            ("get_events", next(e for e in t["get_events"] if "not found" in e))], [
+            step("Recreate the claim with an available class", f"kubectl -n {ns} delete pvc {p['name']}", True),
+            step(f"Set storageClassName to {p['available_classes'][0]} in the manifest and apply", f"kubectl -n {ns} apply -f {p['name']}.yaml", True),
+            step("Confirm the claim becomes Bound", f"kubectl -n {ns} get pvc {p['name']}")]
+
+    ep = t.get("get_endpoints")
+    if isinstance(ep, dict) and ep.get("addresses") == []:
+        labels = wl.get("pod_labels", {})
+        return "no-endpoints", f"Service {ep['service']} selects {ep['selector']} but pods are labelled {labels}, so it has no endpoints.", [
+            ("get_endpoints", f"{ep['service']} selector {ep['selector']}, addresses []"),
+            ("get_workload", f"pod labels {labels}"), ("list_pods", f"{len(pods)} pods Ready")], [
+            step("Fix the Service selector to match the pod labels", f"kubectl -n {ns} edit svc {ep['service']}", True),
+            step("Check endpoints are populated", f"kubectl -n {ns} get endpoints {ep['service']}")]
+
+    if re.search(r"(Readiness|Liveness) probe failed", events):
+        probe = wl["readiness_probe"]
+        return "probes", f"The probe in {name} hits a path the app does not serve ({probe}); the app logs show a different health route.", [
+            ("get_events", next(e for e in t["get_events"] if "Readiness" in e)),
+            ("get_workload", probe), ("get_logs", logs[-140:])], [
+            step("Change the probe path to the app's real health route (/health)", f"kubectl -n {ns} edit deploy/{name}", True),
+            step("Add a startupProbe or raise initialDelaySeconds if startup is slow", None),
+            step("Confirm pods turn Ready", f"kubectl -n {ns} get pods -l app={name}")]
+
+    if "CrashLoopBackOff" in events or any(p["reason"] == "CrashLoopBackOff" for p in pods):
+        err = next((l for l in t["get_logs"].get("lines", []) if l.startswith(("ERROR", "FATAL"))), "see previous logs")
+        return "crashloop", f"{name} exits at startup: {err}", [
+            ("list_pods", f"{len(pods)} pods CrashLoopBackOff, restarts {max(p['restarts'] for p in pods)}"),
+            ("get_logs", " / ".join(t["get_logs"]["lines"][-2:]))], [
+            step("Add the missing key to the referenced ConfigMap", f"kubectl -n {ns} edit {wl['env_from']}", True),
+            step("Roll the Deployment so pods reload config", f"kubectl -n {ns} rollout restart deploy/{name}", True),
+            step("Watch restarts stop", f"kubectl -n {ns} get pods -w")]
+
+    return None
+
+
+def diagnose(incident_id):
+    inc, calls = gather(incident_id)
+    found = classify(inc, calls)
+    if not found:
+        return {"incident_id": incident_id, "category": "unknown", "root_cause": "Evidence does not match a known application failure pattern.",
+                "confidence": "low", "evidence": [], "citations": [], "fix_plan": [step("Collect more evidence: logs, events, recent changes")],
+                "tools": [{k: c[k] for k in ("tool", "why")} for c in calls], "mode": "rules"}
+    cat, cause, evidence, fix = found
+    hits = rag.retrieve(QUERY[cat], 2)
+    return {"incident_id": incident_id, "category": cat, "root_cause": cause, "confidence": "high",
+            "evidence": [{"tool": t, "finding": f} for t, f in evidence],
+            "citations": [{"cite": h["cite"], "title": h["title"], "text": h["text"]} for h in hits],
+            "fix_plan": fix, "tools": [{k: c[k] for k in ("tool", "why")} for c in calls], "mode": "rules"}
