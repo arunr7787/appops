@@ -1,0 +1,67 @@
+import json
+from pathlib import Path
+
+CLUSTER = Path(__file__).parent / "data" / "cluster.json"
+MAX_LOG_LINES = 40
+
+
+def _incident(incident_id):
+    for i in json.loads(CLUSTER.read_text())["incidents"]:
+        if i["id"] == incident_id:
+            return i
+    raise KeyError(f"unknown incident {incident_id}")
+
+
+def get_workload(i, **_):
+    return i["workload"]
+
+
+def list_pods(i, **_):
+    return i["pods"]
+
+
+def get_events(i, **_):
+    return i["events"]
+
+
+def get_logs(i, pod=None, **_):
+    logs = i["logs"]
+    if not logs:
+        return {"note": "no container logs: the container never started"}
+    pod = pod or next(iter(logs))
+    if pod not in logs:
+        raise KeyError(f"no logs for pod {pod}")
+    return {"pod": pod, "lines": logs[pod].splitlines()[-MAX_LOG_LINES:]}
+
+
+def get_pvc(i, **_):
+    return i["pvc"] or {"note": "no PVC attached to this workload"}
+
+
+def get_endpoints(i, **_):
+    return i["endpoints"] or {"note": "no Service/Endpoints recorded for this workload"}
+
+
+TOOLS = {
+    "get_workload": get_workload,
+    "list_pods": list_pods,
+    "get_events": get_events,
+    "get_logs": get_logs,
+    "get_pvc": get_pvc,
+    "get_endpoints": get_endpoints,
+}
+
+
+def list_incidents():
+    return [{k: i[k] for k in ("id", "title", "namespace", "severity", "description")}
+            for i in json.loads(CLUSTER.read_text())["incidents"]]
+
+
+def get_incident(incident_id):
+    return _incident(incident_id)
+
+
+def call_tool(name, incident_id, **args):
+    if name not in TOOLS:
+        raise PermissionError(f"tool not allowed: {name}")
+    return TOOLS[name](_incident(incident_id), **args)

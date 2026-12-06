@@ -1,0 +1,349 @@
+{
+ "incidents": [
+  {
+   "id": "inc-101",
+   "title": "checkout-api CrashLoopBackOff after config change",
+   "namespace": "shop",
+   "severity": "high",
+   "description": "All checkout pods restart within seconds of starting since the last rollout.",
+   "workload": {
+    "kind": "Deployment",
+    "name": "checkout-api",
+    "replicas": 3,
+    "ready": 0,
+    "image": "shop/checkout-api:1.8.0",
+    "env_from": "configmap/checkout-config",
+    "last_rollout": "12 min ago"
+   },
+   "pods": [
+    {
+     "name": "checkout-api-7d9f-a1",
+     "phase": "Running",
+     "ready": false,
+     "restarts": 9,
+     "reason": "CrashLoopBackOff",
+     "node": "node-a"
+    },
+    {
+     "name": "checkout-api-7d9f-b2",
+     "phase": "Running",
+     "ready": false,
+     "restarts": 9,
+     "reason": "CrashLoopBackOff",
+     "node": "node-a"
+    },
+    {
+     "name": "checkout-api-7d9f-c3",
+     "phase": "Running",
+     "ready": false,
+     "restarts": 8,
+     "reason": "CrashLoopBackOff",
+     "node": "node-a"
+    }
+   ],
+   "events": [
+    "Warning BackOff checkout-api-7d9f-a1 Back-off restarting failed container",
+    "Normal Pulled checkout-api-7d9f-a1 Container image already present",
+    "Normal ScalingReplicaSet checkout-api Scaled up replica set checkout-api-7d9f to 3"
+   ],
+   "logs": {
+    "checkout-api-7d9f-a1": "INFO starting checkout-api 1.8.0\nINFO loading config from configmap/checkout-config\nERROR missing required key PAYMENTS_DB_HOST in checkout-config\nFATAL cannot start: invalid configuration (exit code 1)"
+   },
+   "pvc": [],
+   "endpoints": null
+  },
+  {
+   "id": "inc-102",
+   "title": "report-worker restarting under load (OOMKilled)",
+   "namespace": "data",
+   "severity": "high",
+   "description": "Nightly report jobs kill the worker mid-run. Restarts spike during batch hours.",
+   "workload": {
+    "kind": "Deployment",
+    "name": "report-worker",
+    "replicas": 2,
+    "ready": 1,
+    "image": "data/report-worker:3.2.1",
+    "memory_limit": "256Mi",
+    "memory_request": "128Mi",
+    "last_rollout": "3 days ago"
+   },
+   "pods": [
+    {
+     "name": "report-worker-5c-x1",
+     "phase": "Running",
+     "ready": true,
+     "restarts": 14,
+     "reason": "OOMKilled",
+     "node": "node-a"
+    },
+    {
+     "name": "report-worker-5c-x2",
+     "phase": "Running",
+     "ready": true,
+     "restarts": 11,
+     "reason": "OOMKilled",
+     "node": "node-a"
+    }
+   ],
+   "events": [
+    "Warning OOMKilling report-worker-5c-x1 Memory cgroup out of memory: killed process",
+    "Normal Started report-worker-5c-x1 Started container worker"
+   ],
+   "logs": {
+    "report-worker-5c-x1": "INFO job batch-8841 started rows=1200000\nINFO loaded 900000 rows into memory (rss=248Mi)\n[killed] exit code 137 reason=OOMKilled"
+   },
+   "pvc": [],
+   "endpoints": null
+  },
+  {
+   "id": "inc-103",
+   "title": "web-frontend stuck in ImagePullBackOff",
+   "namespace": "shop",
+   "severity": "med",
+   "description": "New release never starts; old replicas were scaled down.",
+   "workload": {
+    "kind": "Deployment",
+    "name": "web-frontend",
+    "replicas": 2,
+    "ready": 0,
+    "image": "registry.example.com/shop/web-frontend:v2.4.1",
+    "last_rollout": "5 min ago"
+   },
+   "pods": [
+    {
+     "name": "web-frontend-6b-m1",
+     "phase": "Pending",
+     "ready": false,
+     "restarts": 0,
+     "reason": "ImagePullBackOff",
+     "node": "node-a"
+    },
+    {
+     "name": "web-frontend-6b-m2",
+     "phase": "Pending",
+     "ready": false,
+     "restarts": 0,
+     "reason": "ImagePullBackOff",
+     "node": "node-a"
+    }
+   ],
+   "events": [
+    "Warning Failed web-frontend-6b-m1 Failed to pull image \"registry.example.com/shop/web-frontend:v2.4.1\": manifest unknown: tag v2.4.1 not found",
+    "Warning Failed web-frontend-6b-m1 Error: ErrImagePull",
+    "Normal BackOff web-frontend-6b-m1 Back-off pulling image"
+   ],
+   "logs": {},
+   "pvc": [],
+   "endpoints": null
+  },
+  {
+   "id": "inc-104",
+   "title": "auth-service pods Running but never Ready",
+   "namespace": "platform",
+   "severity": "med",
+   "description": "Pods start fine but are never marked Ready and keep restarting.",
+   "workload": {
+    "kind": "Deployment",
+    "name": "auth-service",
+    "replicas": 3,
+    "ready": 0,
+    "image": "platform/auth-service:5.0.2",
+    "readiness_probe": "GET /healthz :8080 initialDelay=2s",
+    "liveness_probe": "GET /healthz :8080 initialDelay=2s",
+    "container_port": 8080
+   },
+   "pods": [
+    {
+     "name": "auth-service-8f-q1",
+     "phase": "Running",
+     "ready": false,
+     "restarts": 6,
+     "reason": "Readiness probe failed",
+     "node": "node-a"
+    },
+    {
+     "name": "auth-service-8f-q2",
+     "phase": "Running",
+     "ready": false,
+     "restarts": 6,
+     "reason": "Readiness probe failed",
+     "node": "node-a"
+    }
+   ],
+   "events": [
+    "Warning Unhealthy auth-service-8f-q1 Readiness probe failed: HTTP probe failed with statuscode: 404",
+    "Warning Unhealthy auth-service-8f-q1 Liveness probe failed: HTTP probe failed with statuscode: 404",
+    "Normal Killing auth-service-8f-q1 Container failed liveness probe, will be restarted"
+   ],
+   "logs": {
+    "auth-service-8f-q1": "INFO auth-service 5.0.2 listening on :8080\nINFO routes: GET /health, GET /login, POST /token\nWARN GET /healthz 404 (3 times)"
+   },
+   "pvc": [],
+   "endpoints": null
+  },
+  {
+   "id": "inc-105",
+   "title": "uploads-pvc Pending, uploader pod cannot schedule",
+   "namespace": "media",
+   "severity": "med",
+   "description": "Uploader never starts after PVC creation.",
+   "workload": {
+    "kind": "Deployment",
+    "name": "uploader",
+    "replicas": 1,
+    "ready": 0,
+    "image": "media/uploader:2.1.0",
+    "volume": "uploads-pvc"
+   },
+   "pods": [
+    {
+     "name": "uploader-4d-k1",
+     "phase": "Pending",
+     "ready": false,
+     "restarts": 0,
+     "reason": "Unschedulable",
+     "node": "node-a"
+    }
+   ],
+   "events": [
+    "Warning FailedScheduling uploader-4d-k1 0/4 nodes available: pod has unbound immediate PersistentVolumeClaims",
+    "Warning ProvisioningFailed uploads-pvc storageclass.storage.k8s.io \"fast-ssd\" not found"
+   ],
+   "logs": {},
+   "pvc": [
+    {
+     "name": "uploads-pvc",
+     "status": "Pending",
+     "storage_class": "fast-ssd",
+     "size": "50Gi",
+     "access_mode": "ReadWriteOnce",
+     "available_classes": [
+      "standard",
+      "gp3"
+     ]
+    }
+   ],
+   "endpoints": null
+  },
+  {
+   "id": "inc-106",
+   "title": "db-0 of StatefulSet stuck ContainerCreating",
+   "namespace": "data",
+   "severity": "high",
+   "description": "db-1 and db-2 are not created because db-0 never becomes Ready.",
+   "workload": {
+    "kind": "StatefulSet",
+    "name": "db",
+    "replicas": 3,
+    "ready": 0,
+    "image": "data/postgres:15",
+    "volume_claim_template": "data"
+   },
+   "pods": [
+    {
+     "name": "db-0",
+     "phase": "Pending",
+     "ready": false,
+     "restarts": 0,
+     "reason": "ContainerCreating",
+     "node": "node-b"
+    }
+   ],
+   "events": [
+    "Warning FailedAttachVolume db-0 Multi-Attach error for volume pvc-9a1 Volume is already exclusively attached to one node and can't be attached to another",
+    "Normal Scheduled db-0 Successfully assigned data/db-0 to node-b"
+   ],
+   "logs": {},
+   "pvc": [
+    {
+     "name": "data-db-0",
+     "status": "Bound",
+     "storage_class": "gp3",
+     "size": "100Gi",
+     "access_mode": "ReadWriteOnce",
+     "attached_to": "node-a (stale)"
+    }
+   ],
+   "endpoints": null
+  },
+  {
+   "id": "inc-107",
+   "title": "payments service returns connection refused",
+   "namespace": "shop",
+   "severity": "high",
+   "description": "Pods are healthy but callers cannot reach the service.",
+   "workload": {
+    "kind": "Deployment",
+    "name": "payments",
+    "replicas": 3,
+    "ready": 3,
+    "image": "shop/payments:4.4.0",
+    "pod_labels": {
+     "app": "payments"
+    },
+    "service": "payments-svc"
+   },
+   "pods": [
+    {
+     "name": "payments-65-p1",
+     "phase": "Running",
+     "ready": true,
+     "restarts": 0,
+     "reason": "",
+     "node": "node-a"
+    },
+    {
+     "name": "payments-65-p2",
+     "phase": "Running",
+     "ready": true,
+     "restarts": 0,
+     "reason": "",
+     "node": "node-a"
+    },
+    {
+     "name": "payments-65-p3",
+     "phase": "Running",
+     "ready": true,
+     "restarts": 0,
+     "reason": "",
+     "node": "node-a"
+    }
+   ],
+   "events": [
+    "Warning FailedToUpdateEndpoint payments-svc no pods match selector"
+   ],
+   "logs": {
+    "payments-65-p1": "INFO payments 4.4.0 listening on :9000\nINFO healthy"
+   },
+   "pvc": [],
+   "endpoints": {
+    "service": "payments-svc",
+    "selector": {
+     "app": "payment"
+    },
+    "target_port": 9000,
+    "addresses": []
+   }
+  },
+  {
+   "id": "inc-108",
+   "title": "API server latency and etcd leader elections",
+   "namespace": "kube-system",
+   "severity": "high",
+   "description": "kubectl commands time out; etcd leader changes frequently. Control plane issue.",
+   "workload": {
+    "kind": "ControlPlane",
+    "name": "kube-apiserver",
+    "note": "control plane component"
+   },
+   "pods": [],
+   "events": [
+    "Warning etcdserver: leader changed 6 times in 10 min"
+   ],
+   "logs": {},
+   "pvc": [],
+   "endpoints": null
+  }
+ ]
+}

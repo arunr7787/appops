@@ -35,6 +35,11 @@ def run_local():
     assert hits and hits[0]["cite"].startswith("imagepull#")
     assert c.get("/api/search", params={"q": "x"}).status_code == 422
     assert c.post("/api/reindex").json()["docs"] == 7
+    assert len(c.get("/api/incidents").json()["incidents"]) == 8
+    assert c.get("/api/incidents/nope").status_code == 404
+    assert c.get("/api/tools/get_events", params={"incident": "inc-101"}).status_code == 200
+    assert c.get("/api/tools/exec", params={"incident": "inc-101"}).status_code == 403
+    assert c.get("/api/tools/list_pods", params={"incident": "zzz"}).status_code == 404
 
 
 def run_live():
@@ -45,6 +50,8 @@ def run_live():
     check_ui(html)
     s, body = get("/api/search?q=pvc+pending+storageclass")
     assert s == 200 and "pvc-pending#" in body
+    s, body = get("/api/tools/get_endpoints?incident=inc-107")
+    assert s == 200 and "payment" in body
 
 
 if __name__ == "__main__":

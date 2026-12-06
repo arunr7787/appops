@@ -1,11 +1,12 @@
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 import rag
+import tools
 
 ROOT = Path(__file__).parent
 PORT = int(os.getenv("PORT", "8810"))
@@ -27,6 +28,30 @@ def search(q: str = Query(..., min_length=2, max_length=300), k: int = Query(3, 
 @app.post("/api/reindex")
 def reindex():
     return rag.build_index()
+
+
+@app.get("/api/incidents")
+def incidents():
+    return {"incidents": tools.list_incidents()}
+
+
+@app.get("/api/incidents/{incident_id}")
+def incident(incident_id: str):
+    try:
+        return tools.get_incident(incident_id)
+    except KeyError:
+        raise HTTPException(404, "unknown incident")
+
+
+@app.get("/api/tools/{name}")
+def run_tool(name: str, incident: str, pod: str = None):
+    try:
+        args = {"pod": pod} if pod else {}
+        return {"tool": name, "result": tools.call_tool(name, incident, **args)}
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    except KeyError as e:
+        raise HTTPException(404, str(e).strip("'\""))
 
 
 @app.get("/")

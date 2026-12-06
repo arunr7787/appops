@@ -19,6 +19,8 @@ Playbooks live in `data/playbooks/*.md` (CrashLoop, OOM, ImagePull, probes, PVC 
 
 Search: `GET /api/search?q=...&k=3` returns BM25 hits with citation ids (`crashloop#0`). `POST /api/reindex` rebuilds the index.
 
+Incidents and tools (synthetic data in `data/cluster.json`): `GET /api/incidents`, `GET /api/incidents/<id>`, `GET /api/tools/<name>?incident=<id>`. Allowed tools: get_workload, list_pods, get_events, get_logs, get_pvc, get_endpoints. Anything else returns 403; tools are read-only.
+
 ## Env
 
 | Var | Purpose |
