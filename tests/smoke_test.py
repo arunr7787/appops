@@ -31,6 +31,10 @@ def run_local():
     r = c.get("/")
     assert r.status_code == 200
     check_ui(r.text)
+    hits = c.get("/api/search", params={"q": "ImagePullBackOff unauthorized registry"}).json()["hits"]
+    assert hits and hits[0]["cite"].startswith("imagepull#")
+    assert c.get("/api/search", params={"q": "x"}).status_code == 422
+    assert c.post("/api/reindex").json()["docs"] == 7
 
 
 def run_live():
@@ -39,6 +43,8 @@ def run_live():
     s, html = get("/")
     assert s == 200
     check_ui(html)
+    s, body = get("/api/search?q=pvc+pending+storageclass")
+    assert s == 200 and "pvc-pending#" in body
 
 
 if __name__ == "__main__":

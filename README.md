@@ -17,6 +17,8 @@ Playbooks live in `data/playbooks/*.md` (CrashLoop, OOM, ImagePull, probes, PVC 
 
     python3 scripts/reindex.py
 
+Search: `GET /api/search?q=...&k=3` returns BM25 hits with citation ids (`crashloop#0`). `POST /api/reindex` rebuilds the index.
+
 ## Env
 
 | Var | Purpose |
