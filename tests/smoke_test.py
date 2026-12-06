@@ -19,7 +19,8 @@ def check_ui(html):
     assert 'name="viewport"' in html
     css = (ROOT / "static" / "style.css").read_text()
     assert "--bg: #070708" in css and "--accent: #d4d0ff" in css
-    assert "@media (max-width" in css
+    assert "@media (max-width" in css and "a.block" in css
+    assert 'id="view"' in html and "/static/app.js" in html
 
 
 def run_local():
@@ -43,6 +44,8 @@ def run_local():
 
 
 def run_live():
+    s, js = get("/static/app.js")
+    assert s == 200 and "showIncident" in js and "#/incident/" in js
     s, body = get("/health")
     assert s == 200 and '"ok"' in body
     s, html = get("/")
