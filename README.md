@@ -11,6 +11,12 @@ Incident desk for Kubernetes **application** failures: Pods, Deployments, Statef
 - Tailscale: http://bots:8810
 - Health: `/health`
 
+## Knowledge base
+
+Playbooks live in `data/playbooks/*.md` (CrashLoop, OOM, ImagePull, probes, PVC Pending, StatefulSet volume, no Endpoints). They are split into chunks and stored in `data/index.json`. Rebuild after editing:
+
+    python3 scripts/reindex.py
+
 ## Env
 
 | Var | Purpose |
