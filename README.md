@@ -1,0 +1,28 @@
+# AppOps Desk
+
+Incident desk for Kubernetes **application** failures: Pods, Deployments, StatefulSets, PVCs, Services and Endpoints. Retrieves cited playbooks, runs read-only debug tools, and produces a diagnosis with a fix plan and a shareable report. Data is synthetic. Control-plane / etcd / API-server problems are out of scope and get escalated.
+
+## Run
+
+    pip install -r requirements.txt
+    python3 app.py            # 0.0.0.0:8810
+
+- Local: http://127.0.0.1:8810
+- Tailscale: http://bots:8810
+- Health: `/health`
+
+## Env
+
+| Var | Purpose |
+|-----|---------|
+| `PORT` | listen port (default 8810) |
+| `OPENAI_API_KEY` | optional; without it the desk uses the built-in rule-based diagnosis |
+
+## Test
+
+    python3 tests/smoke_test.py            # local + live
+    python3 tests/smoke_test.py --live-only
+
+## Live process
+
+`scripts/restart.sh` restarts the LaunchAgent `com.arunr.appops-app` and runs the live smoke.
