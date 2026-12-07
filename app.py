@@ -2,11 +2,12 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 import agent
 import rag
+import reports
 import tools
 
 ROOT = Path(__file__).parent
@@ -50,6 +51,31 @@ def diagnose(incident_id: str):
         return agent.diagnose(incident_id)
     except KeyError:
         raise HTTPException(404, "unknown incident")
+
+
+@app.post("/api/incidents/{incident_id}/report")
+def make_report(incident_id: str):
+    try:
+        r = reports.create(incident_id)
+    except KeyError:
+        raise HTTPException(404, "unknown incident")
+    return {"id": r["id"], "url": f"/reports/{r['id']}"}
+
+
+@app.get("/api/reports/{rid}")
+def get_report(rid: str):
+    try:
+        return reports.load(rid)
+    except KeyError:
+        raise HTTPException(404, "report not found")
+
+
+@app.get("/reports/{rid}", response_class=HTMLResponse)
+def report_page(rid: str):
+    try:
+        return reports.render(reports.load(rid))
+    except KeyError:
+        raise HTTPException(404, "report not found")
 
 
 @app.get("/api/tools/{name}")

@@ -23,6 +23,8 @@ Incidents and tools (synthetic data in `data/cluster.json`): `GET /api/incidents
 
 Diagnosis: `POST /api/incidents/<id>/diagnose` calls the read-only tools, retrieves playbook citations and returns root cause, evidence, fix plan. Mutating fix steps are proposals marked as needing approval. Diagnosis is rule-based and reads only tool output.
 
+Reports: `POST /api/incidents/<id>/report` saves the diagnosis to `data/reports/<id>.json` and returns a shareable page at `/reports/<id>` (also `GET /api/reports/<id>`).
+
 ## Env
 
 | Var | Purpose |

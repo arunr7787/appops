@@ -52,11 +52,23 @@ async function diagnose(id) {
   btn.disabled = true; btn.textContent = "Diagnosing…";
   out.innerHTML = "";
   try {
-    out.innerHTML = renderDiagnosis(await api(`/api/incidents/${id}/diagnose`, { method: "POST" }));
+    out.innerHTML = renderDiagnosis(await api(`/api/incidents/${id}/diagnose`, { method: "POST" }))
+      + '<button class="ghost" id="rep">Create shareable report</button> <span id="replink"></span>';
+    $("#rep").onclick = () => makeReport(id);
   } catch (e) {
     out.innerHTML = `<div class="card">Diagnosis failed: ${esc(e.message)}</div>`;
   }
   btn.disabled = false; btn.textContent = "Diagnose again";
+}
+
+async function makeReport(id) {
+  const link = $("#replink");
+  try {
+    const r = await api(`/api/incidents/${id}/report`, { method: "POST" });
+    link.innerHTML = `<a href="${r.url}" target="_blank">${location.origin}${r.url}</a>`;
+  } catch (e) {
+    link.textContent = "Could not create report: " + e.message;
+  }
 }
 
 function renderDiagnosis(d) {

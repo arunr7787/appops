@@ -40,6 +40,12 @@ def run_local():
     d = c.post("/api/incidents/inc-101/diagnose").json()
     assert d["category"] == "crashloop" and "PAYMENTS_DB_HOST" in d["root_cause"]
     assert d["citations"][0]["cite"].startswith("crashloop#") and d["fix_plan"] and d["evidence"]
+    rep = c.post("/api/incidents/inc-103/report").json()
+    page = c.get(rep["url"])
+    assert page.status_code == 200 and "image tag" in page.text
+    assert "Hanken+Grotesk" in page.text and "imagepull#" in page.text
+    assert c.get("/reports/zzzz").status_code == 404 and c.get("/reports/..%2f..%2fapp").status_code == 404
+    assert c.post("/api/incidents/nope/report").status_code == 404
     assert c.post("/api/incidents/nope/diagnose").status_code == 404
     assert c.get("/api/incidents/nope").status_code == 404
     assert c.get("/api/tools/get_events", params={"incident": "inc-101"}).status_code == 200
@@ -49,7 +55,7 @@ def run_local():
 
 def run_live():
     s, js = get("/static/app.js")
-    assert s == 200 and "showIncident" in js and "#/incident/" in js and "renderDiagnosis" in js
+    assert s == 200 and "showIncident" in js and "#/incident/" in js and "renderDiagnosis" in js and "makeReport" in js
     s, body = get("/health")
     assert s == 200 and '"ok"' in body
     s, html = get("/")
