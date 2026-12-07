@@ -52,7 +52,13 @@ async function diagnose(id) {
   btn.disabled = true; btn.textContent = "Diagnosing…";
   out.innerHTML = "";
   try {
-    out.innerHTML = renderDiagnosis(await api(`/api/incidents/${id}/diagnose`, { method: "POST" }))
+    const d = await api(`/api/incidents/${id}/diagnose`, { method: "POST" });
+    if (d.refused) {
+      out.innerHTML = `<div class="card refused"><strong>Out of scope</strong><div>${esc(d.refused.message)}</div></div>`;
+      btn.disabled = false; btn.textContent = "Diagnose";
+      return;
+    }
+    out.innerHTML = renderDiagnosis(d)
       + '<button class="ghost" id="rep">Create shareable report</button> <span id="replink"></span>';
     $("#rep").onclick = () => makeReport(id);
   } catch (e) {

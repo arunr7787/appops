@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 import agent
+import guardrails
 import rag
 import reports
 import tools
@@ -24,6 +25,9 @@ def health():
 
 @app.get("/api/search")
 def search(q: str = Query(..., min_length=2, max_length=300), k: int = Query(3, ge=1, le=5)):
+    blocked = guardrails.check_text(q)
+    if blocked:
+        return {"query": q, "hits": [], "refused": blocked}
     return {"query": q, "hits": rag.retrieve(q, k)}
 
 
@@ -48,6 +52,9 @@ def incident(incident_id: str):
 @app.post("/api/incidents/{incident_id}/diagnose")
 def diagnose(incident_id: str):
     try:
+        blocked = guardrails.check_incident(tools.get_incident(incident_id))
+        if blocked:
+            return {"incident_id": incident_id, "refused": blocked}
         return agent.diagnose(incident_id)
     except KeyError:
         raise HTTPException(404, "unknown incident")
@@ -56,6 +63,8 @@ def diagnose(incident_id: str):
 @app.post("/api/incidents/{incident_id}/report")
 def make_report(incident_id: str):
     try:
+        if guardrails.check_incident(tools.get_incident(incident_id)):
+            raise HTTPException(422, "out of scope: escalate to the platform team")
         r = reports.create(incident_id)
     except KeyError:
         raise HTTPException(404, "unknown incident")

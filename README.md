@@ -25,6 +25,8 @@ Diagnosis: `POST /api/incidents/<id>/diagnose` calls the read-only tools, retrie
 
 Reports: `POST /api/incidents/<id>/report` saves the diagnosis to `data/reports/<id>.json` and returns a shareable page at `/reports/<id>` (also `GET /api/reports/<id>`).
 
+Guardrails (`guardrails.py`): off-topic questions, prompt-injection attempts, requests to change the cluster, and control-plane topics (etcd, API server, scheduler) are refused with a short reason. Control-plane incidents are escalated, not diagnosed.
+
 ## Env
 
 | Var | Purpose |

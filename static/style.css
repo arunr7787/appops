@@ -47,6 +47,7 @@ a.block:hover { border-color: var(--accent-strong); text-decoration: none; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th { color: var(--muted); font-weight: 600; }
+.refused { border-color: var(--warn); }
 ul, ol { padding-left: 20px; margin: 6px 0; }
 li { margin: 8px 0; }
 details summary { cursor: pointer; }
