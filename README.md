@@ -29,6 +29,8 @@ Guardrails (`guardrails.py`): off-topic questions, prompt-injection attempts, re
 
 Observability: every `/api/*` request is appended to `data/logs/requests.jsonl` (route, status, latency, retrieval hits, tools called, refusals). `/metrics` shows requests, p50/p95 latency, average hits, tool counts and recent requests. Set `APPOPS_LOG` to move the log file.
 
+Evals: `python3 evals.py` runs the golden set in `data/evals/golden.json` (diagnosis per incident, retrieval citations, guardrail refusals), prints the score, appends it to `data/evals/history.jsonl` and exits non-zero below 90%.
+
 ## Env
 
 | Var | Purpose |
