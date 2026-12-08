@@ -48,6 +48,9 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th { color: var(--muted); font-weight: 600; }
 .refused { border-color: var(--warn); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile { margin: 0; }
+.big { font: 700 26px var(--mono); color: var(--accent); }
 ul, ol { padding-left: 20px; margin: 6px 0; }
 li { margin: 8px 0; }
 details summary { cursor: pointer; }

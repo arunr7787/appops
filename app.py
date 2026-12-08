@@ -1,12 +1,15 @@
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+import time
+
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 import agent
 import guardrails
+import obs
 import rag
 import reports
 import tools
@@ -18,17 +21,36 @@ app = FastAPI(title="AppOps Desk")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    if not request.url.path.startswith("/api/"):
+        return await call_next(request)
+    request.state.obs = {}
+    start = time.perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        obs.write({"route": request.url.path, "method": request.method, "status": status,
+                   "latency_ms": round((time.perf_counter() - start) * 1000, 1), **request.state.obs})
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "app": "appops-desk"}
 
 
 @app.get("/api/search")
-def search(q: str = Query(..., min_length=2, max_length=300), k: int = Query(3, ge=1, le=5)):
+def search(request: Request, q: str = Query(..., min_length=2, max_length=300), k: int = Query(3, ge=1, le=5)):
     blocked = guardrails.check_text(q)
     if blocked:
+        request.state.obs.update(refused=blocked["reason"], hit_count=0)
         return {"query": q, "hits": [], "refused": blocked}
-    return {"query": q, "hits": rag.retrieve(q, k)}
+    hits = rag.retrieve(q, k)
+    request.state.obs.update(hit_count=len(hits), hits=[[h["cite"], h["score"]] for h in hits])
+    return {"query": q, "hits": hits}
 
 
 @app.post("/api/reindex")
@@ -50,12 +72,17 @@ def incident(incident_id: str):
 
 
 @app.post("/api/incidents/{incident_id}/diagnose")
-def diagnose(incident_id: str):
+def diagnose(request: Request, incident_id: str):
     try:
         blocked = guardrails.check_incident(tools.get_incident(incident_id))
         if blocked:
+            request.state.obs.update(refused=blocked["reason"], incident=incident_id)
             return {"incident_id": incident_id, "refused": blocked}
-        return agent.diagnose(incident_id)
+        d = agent.diagnose(incident_id)
+        request.state.obs.update(incident=incident_id, category=d["category"], mode=d["mode"],
+                                 tools=[t["tool"] for t in d["tools"]], hit_count=len(d["citations"]),
+                                 hits=[c["cite"] for c in d["citations"]])
+        return d
     except KeyError:
         raise HTTPException(404, "unknown incident")
 
@@ -85,6 +112,16 @@ def report_page(rid: str):
         return reports.render(reports.load(rid))
     except KeyError:
         raise HTTPException(404, "report not found")
+
+
+@app.get("/api/metrics")
+def metrics():
+    return obs.summary()
+
+
+@app.get("/metrics")
+def metrics_page():
+    return FileResponse(ROOT / "static" / "metrics.html")
 
 
 @app.get("/api/tools/{name}")
