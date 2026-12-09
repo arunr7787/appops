@@ -61,10 +61,32 @@ async function diagnose(id) {
     out.innerHTML = renderDiagnosis(d)
       + '<button class="ghost" id="rep">Create shareable report</button> <span id="replink"></span>';
     $("#rep").onclick = () => makeReport(id);
+    out.querySelectorAll(".ask").forEach((b) => (b.onclick = () => requestAction(id, +b.dataset.step)));
   } catch (e) {
     out.innerHTML = `<div class="card">Diagnosis failed: ${esc(e.message)}</div>`;
   }
   btn.disabled = false; btn.textContent = "Diagnose again";
+}
+
+function actionView(a) {
+  const done = a.status !== "pending_approval";
+  return `<div class="card"><span class="tag">${esc(a.status.replace(/_/g, " "))}</span> <code>${esc(a.cmd || a.text)}</code>
+    ${done ? `<div class="muted">${esc(a.note)}</div>` : '<button class="ap">Approve</button> <button class="ghost rj">Reject</button>'}</div>`;
+}
+
+async function requestAction(id, step) {
+  const box = $("#act" + step);
+  try {
+    const a = await api(`/api/incidents/${id}/actions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ step }) });
+    const show = (x) => {
+      box.innerHTML = actionView(x);
+      const decide = (path) => async () => show(await api(`/api/actions/${x.id}/${path}`, { method: "POST" }));
+      if (box.querySelector(".ap")) { box.querySelector(".ap").onclick = decide("approve"); box.querySelector(".rj").onclick = decide("reject"); }
+    };
+    show(a);
+  } catch (e) {
+    box.textContent = "Could not request approval: " + e.message;
+  }
 }
 
 async function makeReport(id) {
@@ -80,7 +102,7 @@ async function makeReport(id) {
 function renderDiagnosis(d) {
   const ev = d.evidence.map((e) => `<li><span class="tag">${esc(e.tool)}</span> ${esc(e.finding)}</li>`).join("");
   const cites = d.citations.map((c) => `<details class="card"><summary><span class="tag">${esc(c.cite)}</span> ${esc(c.title)}</summary><pre>${esc(c.text)}</pre></details>`).join("");
-  const fix = d.fix_plan.map((s) => `<li>${esc(s.text)}${s.cmd ? `<pre>${esc(s.cmd)}</pre>` : ""}${s.mutating ? '<span class="tag sev-med">needs approval</span>' : ""}</li>`).join("");
+  const fix = d.fix_plan.map((s, i) => `<li>${esc(s.text)}${s.cmd ? `<pre>${esc(s.cmd)}</pre>` : ""}${s.mutating ? `<span class="tag sev-med">needs approval</span> <button class="ghost ask" data-step="${i}">Request approval</button><div class="act" id="act${i}"></div>` : ""}</li>`).join("");
   const tl = d.tools.map((t) => `<span class="tag" title="${esc(t.why)}">${esc(t.tool)}</span>`).join(" ");
   const note = d.summary ? `<div class="card"><span class="tag">AI summary · ${esc(d.model)}</span><p>${esc(d.summary)}</p></div>`
     : d.llm_note ? `<div class="muted">${esc(d.llm_note)}</div>` : "";

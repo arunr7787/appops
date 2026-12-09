@@ -3,10 +3,11 @@ from pathlib import Path
 
 import time
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+import actions
 import agent
 import guardrails
 import llm
@@ -123,6 +124,48 @@ def metrics():
 @app.get("/metrics")
 def metrics_page():
     return FileResponse(ROOT / "static" / "metrics.html")
+
+
+@app.post("/api/incidents/{incident_id}/actions")
+def request_action(request: Request, incident_id: str, step: int = Body(..., embed=True)):
+    try:
+        if guardrails.check_incident(tools.get_incident(incident_id)):
+            raise HTTPException(422, "out of scope: escalate to the platform team")
+        act = actions.request(incident_id, step)
+    except KeyError:
+        raise HTTPException(404, "unknown incident")
+    except IndexError as e:
+        raise HTTPException(404, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    request.state.obs.update(incident=incident_id, action=act["id"], action_status=act["status"])
+    return act
+
+
+def _decide(request: Request, aid: str, approve: bool):
+    try:
+        act = actions.decide(aid, approve)
+    except KeyError:
+        raise HTTPException(404, "unknown action")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    request.state.obs.update(action=aid, action_status=act["status"])
+    return act
+
+
+@app.post("/api/actions/{aid}/approve")
+def approve_action(request: Request, aid: str):
+    return _decide(request, aid, True)
+
+
+@app.post("/api/actions/{aid}/reject")
+def reject_action(request: Request, aid: str):
+    return _decide(request, aid, False)
+
+
+@app.get("/api/actions")
+def list_actions(incident: str = None):
+    return {"actions": actions.listing(incident)}
 
 
 @app.get("/api/tools/{name}")

@@ -31,6 +31,8 @@ Observability: every `/api/*` request is appended to `data/logs/requests.jsonl` 
 
 Evals: `python3 evals.py` runs the golden set in `data/evals/golden.json` (diagnosis per incident, retrieval citations, guardrail refusals), prints the score, appends it to `data/evals/history.jsonl` and exits non-zero below 90%.
 
+Approvals: steps that change the cluster show "needs approval". `POST /api/incidents/<id>/actions` with `{"step": n}` creates a pending request (the command comes from the server-side plan), then `POST /api/actions/<id>/approve` or `/reject`. Approving is a dry run: AppOps Desk never executes anything. Requests are kept in `data/actions.json`.
+
 ## Env
 
 | Var | Purpose |

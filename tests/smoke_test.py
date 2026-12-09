@@ -28,6 +28,7 @@ def run_local():
     import tempfile
 
     os.environ.pop("OPENAI_API_KEY", None)
+    os.environ["APPOPS_ACTIONS"] = os.path.join(tempfile.mkdtemp(), "actions.json")
     os.environ["APPOPS_LOG"] = os.path.join(tempfile.mkdtemp(), "requests.jsonl")
     from fastapi.testclient import TestClient
     import app as appmod
@@ -61,6 +62,16 @@ def run_local():
     assert met["latency_p95_ms"] >= met["latency_p50_ms"]
     mp = c.get("/metrics").text
     assert "Hanken+Grotesk" in mp and "/api/metrics" in mp
+    a = c.post("/api/incidents/inc-101/actions", json={"step": 0}).json()
+    assert a["status"] == "pending_approval" and a["cmd"].startswith("kubectl")
+    assert c.post("/api/incidents/inc-101/actions", json={"step": 2}).status_code == 400
+    assert c.post("/api/incidents/inc-101/actions", json={"step": 99}).status_code == 404
+    assert c.post("/api/incidents/inc-108/actions", json={"step": 0}).status_code == 422
+    ok = c.post(f"/api/actions/{a['id']}/approve").json()
+    assert ok["status"] == "approved_dry_run" and "did not run anything" in ok["note"]
+    assert c.post(f"/api/actions/{a['id']}/reject").status_code == 409
+    assert c.post("/api/actions/zzzz/approve").status_code == 404
+    assert c.get("/api/actions", params={"incident": "inc-101"}).json()["actions"][0]["id"] == a["id"]
     assert c.post("/api/incidents/nope/report").status_code == 404
     assert c.post("/api/incidents/nope/diagnose").status_code == 404
     assert c.get("/api/incidents/nope").status_code == 404
@@ -71,7 +82,7 @@ def run_local():
 
 def run_live():
     s, js = get("/static/app.js")
-    assert s == 200 and "showIncident" in js and "#/incident/" in js and "renderDiagnosis" in js and "makeReport" in js
+    assert s == 200 and "showIncident" in js and "#/incident/" in js and "renderDiagnosis" in js and "makeReport" in js and "requestAction" in js
     s, body = get("/health")
     assert s == 200 and '"ok"' in body
     s, html = get("/")
