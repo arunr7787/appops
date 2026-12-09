@@ -1,6 +1,7 @@
 """Diagnose an incident: call tools -> classify from evidence -> retrieve playbooks -> fix plan."""
 import re
 
+import llm
 import rag
 import tools
 
@@ -122,7 +123,13 @@ def diagnose(incident_id):
                 "tools": [{k: c[k] for k in ("tool", "why")} for c in calls], "mode": "rules"}
     cat, cause, evidence, fix = found
     hits = rag.retrieve(QUERY[cat], 2)
-    return {"incident_id": incident_id, "category": cat, "root_cause": cause, "confidence": "high",
-            "evidence": [{"tool": t, "finding": f} for t, f in evidence],
-            "citations": [{"cite": h["cite"], "title": h["title"], "text": h["text"]} for h in hits],
-            "fix_plan": fix, "tools": [{k: c[k] for k in ("tool", "why")} for c in calls], "mode": "rules"}
+    result = {"incident_id": incident_id, "category": cat, "root_cause": cause, "confidence": "high",
+              "evidence": [{"tool": t, "finding": f} for t, f in evidence],
+              "citations": [{"cite": h["cite"], "title": h["title"], "text": h["text"]} for h in hits],
+              "fix_plan": fix, "tools": [{k: c[k] for k in ("tool", "why")} for c in calls], "mode": "rules"}
+    summary, err = llm.summarize(result)
+    if summary:
+        result.update(summary=summary, mode="llm+rules", model=llm.MODEL)
+    elif err:
+        result["llm_note"] = f"AI summary unavailable ({err}); showing the rule-based diagnosis."
+    return result

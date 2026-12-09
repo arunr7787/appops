@@ -82,8 +82,11 @@ function renderDiagnosis(d) {
   const cites = d.citations.map((c) => `<details class="card"><summary><span class="tag">${esc(c.cite)}</span> ${esc(c.title)}</summary><pre>${esc(c.text)}</pre></details>`).join("");
   const fix = d.fix_plan.map((s) => `<li>${esc(s.text)}${s.cmd ? `<pre>${esc(s.cmd)}</pre>` : ""}${s.mutating ? '<span class="tag sev-med">needs approval</span>' : ""}</li>`).join("");
   const tl = d.tools.map((t) => `<span class="tag" title="${esc(t.why)}">${esc(t.tool)}</span>`).join(" ");
+  const note = d.summary ? `<div class="card"><span class="tag">AI summary · ${esc(d.model)}</span><p>${esc(d.summary)}</p></div>`
+    : d.llm_note ? `<div class="muted">${esc(d.llm_note)}</div>` : "";
   return `
     <h2>Root cause</h2><div class="card"><strong>${esc(d.root_cause)}</strong><div class="muted">${esc(d.category)} · confidence ${esc(d.confidence)} · ${esc(d.mode)}</div></div>
+    ${note}
     <h2>Evidence</h2><div class="card"><ul>${ev || "<li>No matching evidence.</li>"}</ul><div>${tl}</div></div>
     <h2>Playbook citations</h2>${cites || '<div class="muted">No playbook matched.</div>'}
     <h2>Fix plan</h2><div class="card"><ol>${fix}</ol></div>`;

@@ -36,7 +36,8 @@ Evals: `python3 evals.py` runs the golden set in `data/evals/golden.json` (diagn
 | Var | Purpose |
 |-----|---------|
 | `PORT` | listen port (default 8810) |
-| `OPENAI_API_KEY` | optional; without it the desk uses the built-in rule-based diagnosis |
+| `OPENAI_API_KEY` | optional; adds a short AI summary grounded in the tool evidence and cited playbooks. Without it, or if the call fails, the desk shows the rule-based diagnosis and says so |
+| `OPENAI_MODEL` | default `gpt-4o-mini` |
 
 ## Test
 

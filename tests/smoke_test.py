@@ -27,12 +27,14 @@ def run_local():
     import os
     import tempfile
 
+    os.environ.pop("OPENAI_API_KEY", None)
     os.environ["APPOPS_LOG"] = os.path.join(tempfile.mkdtemp(), "requests.jsonl")
     from fastapi.testclient import TestClient
     import app as appmod
 
     c = TestClient(appmod.app)
-    assert c.get("/health").json()["status"] == "ok"
+    h = c.get("/health").json()
+    assert h["status"] == "ok" and h["llm"] is False
     r = c.get("/")
     assert r.status_code == 200
     check_ui(r.text)

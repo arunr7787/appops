@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 import agent
 import guardrails
+import llm
 import obs
 import rag
 import reports
@@ -39,7 +40,7 @@ async def log_requests(request: Request, call_next):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "app": "appops-desk"}
+    return {"status": "ok", "app": "appops-desk", "llm": llm.enabled()}
 
 
 @app.get("/api/search")
