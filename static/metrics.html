@@ -25,8 +25,9 @@ fetch("/api/metrics").then((r) => r.json()).then((m) => {
   const tools = Object.entries(m.tool_calls).map(([k, v]) => `<span class="tag">${esc(k)} ${v}</span>`).join(" ") || '<span class="muted">No tool calls yet.</span>';
   const rows = m.recent.map((r) => `<tr><td>${esc(r.ts)}</td><td>${esc(r.route)}</td><td>${r.status}</td><td>${r.latency_ms} ms</td><td>${r.hit_count ?? ""}</td><td>${esc((r.tools || []).length || "")}</td><td>${esc(r.refused || "")}</td></tr>`).join("");
   document.getElementById("m").outerHTML = `
-    <div class="grid">${tile("Requests", m.requests)}${tile("p50 latency", m.latency_p50_ms + " ms")}${tile("p95 latency", m.latency_p95_ms + " ms")}${tile("Avg retrieval hits", m.avg_hits)}${tile("Refusals", m.refusals)}${tile("Errors", m.errors)}</div>
+    <div class="grid">${tile("Requests", m.requests)}${tile("p50 latency", m.latency_p50_ms + " ms")}${tile("p95 latency", m.latency_p95_ms + " ms")}${tile("Avg retrieval hits", m.avg_hits)}${tile("Refusals", m.refusals)}${tile("Errors", m.errors)}${tile("Helpful", m.feedback.up)}${tile("Not helpful", m.feedback.down)}</div>
     <h2>Tool calls</h2><div class="card">${tools}</div>
+    <h2>Marked not helpful</h2><div class="card">${m.feedback.recent_down.map((f) => `<div><span class="tag">${esc(f.kind)}</span> ${esc(f.ref)}</div>`).join("") || '<span class="muted">Nothing marked not helpful.</span>'}</div>
     <h2>Recent requests</h2><div class="card scroll">${rows ? `<table><tr><th>Time</th><th>Route</th><th>Status</th><th>Latency</th><th>Hits</th><th>Tools</th><th>Refused</th></tr>${rows}</table>` : '<span class="muted">No requests logged yet.</span>'}</div>`;
 }).catch((e) => { document.getElementById("m").textContent = "Could not load metrics: " + e.message; });
 </script>

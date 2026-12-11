@@ -10,3 +10,4 @@ data/reports/
 data/logs/
 data/evals/history.jsonl
 data/actions.json
+data/feedback.jsonl

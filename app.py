@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import Literal, Optional
 
 import time
 
@@ -10,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 import actions
 import agent
 import ask
+import feedback
 import guardrails
 import llm
 import obs
@@ -65,6 +67,19 @@ def ask_question(request: Request, question: str = Body(..., embed=True, min_len
         request.state.obs.update(mode=r["mode"], tools=r.get("tools", []), hit_count=len(r["citations"]),
                                  hits=[c["cite"] for c in r["citations"]])
     return r
+
+
+@app.post("/api/feedback")
+def give_feedback(request: Request, vote: Literal["up", "down"] = Body(...), kind: Literal["ask", "diagnosis"] = Body(...),
+                  ref: str = Body(..., min_length=2, max_length=300), id: Optional[str] = Body(None, max_length=32)):
+    if kind == "diagnosis" and ref not in [i["id"] for i in tools.list_incidents()]:
+        raise HTTPException(404, "unknown incident")
+    try:
+        entry = feedback.record(kind, ref, vote, id)
+    except KeyError:
+        raise HTTPException(404, "unknown feedback")
+    request.state.obs.update(feedback=entry["id"], vote=vote)
+    return {"id": entry["id"], "vote": vote}
 
 
 @app.post("/api/reindex")
@@ -130,7 +145,7 @@ def report_page(rid: str):
 
 @app.get("/api/metrics")
 def metrics():
-    return obs.summary()
+    return {**obs.summary(), "feedback": feedback.summary()}
 
 
 @app.get("/metrics")

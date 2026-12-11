@@ -59,6 +59,7 @@ async function diagnose(id) {
       return;
     }
     out.innerHTML = renderDiagnosis(d)
+      + thumbs(newThumbs("diagnosis", id))
       + '<button class="ghost" id="rep">Create shareable report</button> <span id="replink"></span>';
     $("#rep").onclick = () => makeReport(id);
     out.querySelectorAll(".ask").forEach((b) => (b.onclick = () => requestAction(id, +b.dataset.step)));
@@ -121,17 +122,51 @@ function citeList(cites) {
   return cites.map((c) => `<details><summary><span class="tag">${esc(c.cite)}</span> ${esc(c.title)}</summary><pre>${esc(c.text)}</pre></details>`).join("");
 }
 
-function answerView(r) {
+const rated = {};
+let ratedSeq = 0;
+
+function thumbs(key) {
+  const f = rated[key];
+  const btn = (vote, label) => `<button type="button" class="ghost" data-vote="${vote}" aria-pressed="${f.vote === vote}">${label}</button>`;
+  return `<div class="thumbs" data-key="${key}">${btn("up", "👍 Helpful")}${btn("down", "👎 Not helpful")}<span class="muted">${esc(f.msg)}</span></div>`;
+}
+
+function newThumbs(kind, ref) {
+  rated[++ratedSeq] = { kind, ref, id: null, vote: null, msg: "" };
+  return ratedSeq;
+}
+
+async function rate(key, vote) {
+  const f = rated[key];
+  if (f.busy || f.vote === vote) return;
+  f.busy = true;
+  try {
+    const r = await api("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: f.kind, ref: f.ref, vote, id: f.id }) });
+    Object.assign(f, { id: r.id, vote: r.vote, msg: "Thanks, saved." });
+  } catch (e) {
+    f.msg = "Could not save: " + e.message;
+  }
+  f.busy = false;
+  const box = document.querySelector(`.thumbs[data-key="${key}"]`);
+  if (box) box.outerHTML = thumbs(key);
+}
+
+$("#view").addEventListener("click", (e) => {
+  const b = e.target.closest(".thumbs button");
+  if (b) rate(b.parentElement.dataset.key, b.dataset.vote);
+});
+
+function answerView(r, key) {
   if (r.refused) return `<div class="card refused"><strong>Out of scope</strong><div>${esc(r.refused.message)}</div></div>`;
   const link = r.incident_id ? `<p><a href="#/incident/${r.incident_id}">Open ${esc(r.incident_id)}</a></p>` : "";
   const note = r.llm_note ? `<div class="muted">${esc(r.llm_note)}</div>` : "";
-  return `<div class="card"><p>${esc(r.answer)}</p>${citeList(r.citations)}${link}${note}</div>`;
+  return `<div class="card"><p>${esc(r.answer)}</p>${citeList(r.citations)}${link}${note}${thumbs(key)}</div>`;
 }
 
 function showAsk() {
   const el = $("#view");
   el.innerHTML = `
-    <div id="log">${chat.join("") || '<div class="empty">Ask about a failing pod, or name an incident.</div>'}</div>
+    <div id="log">${chat.map((m) => `<div class="asked">${esc(m.question)}</div>${m.view()}`).join("") || '<div class="empty">Ask about a failing pod, or name an incident.</div>'}</div>
     <form id="askform" class="askbar">
       <input type="text" id="q" maxlength="300" placeholder="Why is checkout-api crashing?" aria-label="Question">
       <button id="send">Ask</button>
@@ -145,13 +180,15 @@ async function sendQuestion(question) {
   const btn = $("#send");
   if (question.length < 2 || btn.disabled) return;
   btn.disabled = true; btn.textContent = "Asking…";
-  let html;
+  let view;
   try {
-    html = answerView(await api("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) }));
+    const r = await api("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+    const key = r.refused ? null : newThumbs("ask", question);
+    view = () => answerView(r, key);
   } catch (e) {
-    html = `<div class="card">Could not answer: ${esc(e.message)}</div>`;
+    view = () => `<div class="card">Could not answer: ${esc(e.message)}</div>`;
   }
-  chat.push(`<div class="asked">${esc(question)}</div>${html}`);
+  chat.push({ question, view });
   if (location.hash === "#/ask") showAsk();
 }
 

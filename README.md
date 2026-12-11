@@ -35,6 +35,8 @@ Evals: `python3 evals.py` runs the golden set in `data/evals/golden.json` (diagn
 
 Approvals: steps that change the cluster show "needs approval". `POST /api/incidents/<id>/actions` with `{"step": n}` creates a pending request (the command comes from the server-side plan), then `POST /api/actions/<id>/approve` or `/reject`. Approving is a dry run: AppOps Desk never executes anything. Requests are kept in `data/actions.json`.
 
+Feedback: each answer and diagnosis has thumbs. `POST /api/feedback` with `{"kind": "ask" | "diagnosis", "ref": question or incident id, "vote": "up" | "down"}` returns an `id`; send it back to change the vote. Votes go to `data/feedback.jsonl` (`APPOPS_FEEDBACK` to move it) and `/metrics` shows the totals and what was marked not helpful.
+
 ## Env
 
 | Var | Purpose |
