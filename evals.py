@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -9,11 +10,28 @@ import rag
 
 ROOT = Path(__file__).parent
 GOLDEN = ROOT / "data" / "evals" / "golden.json"
-HISTORY = ROOT / "data" / "evals" / "history.jsonl"
+BASELINE = ROOT / "data" / "evals" / "baseline.json"
+HISTORY = Path(os.getenv("APPOPS_EVALS", ROOT / "data" / "evals" / "history.jsonl"))
 PASS_AT = 0.9
 
 
-def run():
+def key(r):
+    return f"{r['suite']}: {r['case']}"
+
+
+def regressions(results):
+    """Cases the baseline expects to pass that now fail or are gone."""
+    if not BASELINE.exists():
+        return []
+    passing = {key(r) for r in results if r["ok"]}
+    return [c for c in json.loads(BASELINE.read_text()) if c not in passing]
+
+
+def save_baseline(results):
+    BASELINE.write_text(json.dumps(sorted(key(r) for r in results if r["ok"]), indent=1) + "\n")
+
+
+def run(update_baseline=False):
     g = json.loads(GOLDEN.read_text())
     results = []
 
@@ -40,10 +58,16 @@ def run():
         s[0] += r["ok"]
         s[1] += 1
     score = sum(r["ok"] for r in results) / len(results)
-    run_ = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "score": round(score, 3), "passed": score >= PASS_AT,
+    if update_baseline and score >= PASS_AT:
+        save_baseline(results)
+    lost = regressions(results)
+    run_ = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "score": round(score, 3),
+            "passed": score >= PASS_AT and not lost, "regressions": lost,
             "suites": {k: {"pass": v[0], "total": v[1]} for k, v in suites.items()},
             "failed": [r for r in results if not r["ok"]]}
-    HISTORY.open("a").write(json.dumps(run_) + "\n")
+    HISTORY.parent.mkdir(parents=True, exist_ok=True)
+    with HISTORY.open("a") as f:
+        f.write(json.dumps(run_) + "\n")
     return run_
 
 
@@ -53,7 +77,15 @@ def history(n=20):
     return [json.loads(l) for l in HISTORY.read_text().splitlines()[-n:]]
 
 
+def summary():
+    runs = history(10)[::-1]
+    return {"pass_at": PASS_AT, "latest": runs[0] if runs else None,
+            "runs": [{k: r[k] for k in ("ts", "score", "passed")} for r in runs]}
+
+
 if __name__ == "__main__":
-    r = run()
+    r = run("--update-baseline" in sys.argv)
     print(json.dumps(r, indent=1))
+    if not r["passed"]:
+        print(f"eval gate failed: score {r['score']:.0%}, {len(r['regressions'])} regression(s)", file=sys.stderr)
     sys.exit(0 if r["passed"] else 1)

@@ -5,6 +5,7 @@ PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DOMAIN="gui/$(id -u)"
 [ -f "$PLIST" ] || { echo "missing $PLIST" >&2; exit 1; }
+(cd "$ROOT" && python3 evals.py >/dev/null) || { echo "not restarting: run python3 evals.py" >&2; exit 1; }
 launchctl print "${DOMAIN}/${LABEL}" >/dev/null 2>&1 || launchctl bootstrap "$DOMAIN" "$PLIST"
 launchctl kickstart -k "${DOMAIN}/${LABEL}"
 i=0

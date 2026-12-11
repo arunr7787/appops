@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 import actions
 import agent
 import ask
+import evals
 import feedback
 import guardrails
 import llm
@@ -145,7 +146,7 @@ def report_page(rid: str):
 
 @app.get("/api/metrics")
 def metrics():
-    return {**obs.summary(), "feedback": feedback.summary()}
+    return {**obs.summary(), "feedback": feedback.summary(), "evals": evals.summary()}
 
 
 @app.get("/metrics")

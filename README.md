@@ -31,7 +31,7 @@ Guardrails (`guardrails.py`): off-topic questions, prompt-injection attempts, re
 
 Observability: every `/api/*` request is appended to `data/logs/requests.jsonl` (route, status, latency, retrieval hits, tools called, refusals). `/metrics` shows requests, p50/p95 latency, average hits, tool counts and recent requests. Set `APPOPS_LOG` to move the log file.
 
-Evals: `python3 evals.py` runs the golden set in `data/evals/golden.json` (diagnosis per incident, retrieval citations, guardrail refusals), prints the score, appends it to `data/evals/history.jsonl` and exits non-zero below 90%.
+Evals: `python3 evals.py` runs the golden set in `data/evals/golden.json` (diagnosis per incident, retrieval citations, guardrail refusals), prints the score, appends it to `data/evals/history.jsonl` (`APPOPS_EVALS` to move it) and exits non-zero if the gate fails: score below 90%, or any case listed in `data/evals/baseline.json` now failing or removed. After adding or deliberately retiring cases, run `python3 evals.py --update-baseline` and commit the file. `scripts/restart.sh` runs the gate first and leaves the running app alone if it fails. `/metrics` shows the latest result and the last 10 runs.
 
 Approvals: steps that change the cluster show "needs approval". `POST /api/incidents/<id>/actions` with `{"step": n}` creates a pending request (the command comes from the server-side plan), then `POST /api/actions/<id>/approve` or `/reject`. Approving is a dry run: AppOps Desk never executes anything. Requests are kept in `data/actions.json`.
 

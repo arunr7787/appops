@@ -1,3 +1,4 @@
+import json
 import sys
 import urllib.request
 from pathlib import Path
@@ -30,6 +31,7 @@ def run_local():
     os.environ.pop("OPENAI_API_KEY", None)
     os.environ["APPOPS_ACTIONS"] = os.path.join(tempfile.mkdtemp(), "actions.json")
     os.environ["APPOPS_FEEDBACK"] = os.path.join(tempfile.mkdtemp(), "feedback.jsonl")
+    os.environ["APPOPS_EVALS"] = os.path.join(tempfile.mkdtemp(), "history.jsonl")
     os.environ["APPOPS_LOG"] = os.path.join(tempfile.mkdtemp(), "requests.jsonl")
     from fastapi.testclient import TestClient
     import app as appmod
@@ -86,7 +88,12 @@ def run_local():
     assert met["requests"] > 0 and met["tool_calls"]["get_events"] >= 1 and met["refusals"] >= 1
     assert met["latency_p95_ms"] >= met["latency_p50_ms"]
     mp = c.get("/metrics").text
-    assert "Hanken+Grotesk" in mp and "/api/metrics" in mp and "Not helpful" in mp
+    assert "Hanken+Grotesk" in mp and "/api/metrics" in mp and "Not helpful" in mp and "Eval gate" in mp
+    assert met["evals"]["latest"] is None
+    import evals
+    evals.run()
+    ev = c.get("/api/metrics").json()["evals"]
+    assert ev["latest"]["passed"] and ev["latest"]["regressions"] == [] and len(ev["runs"]) == 1
     a = c.post("/api/incidents/inc-101/actions", json={"step": 0}).json()
     assert a["status"] == "pending_approval" and a["cmd"].startswith("kubectl")
     assert c.post("/api/incidents/inc-101/actions", json={"step": 2}).status_code == 400
@@ -111,6 +118,9 @@ def run_live():
     assert "showAsk" in js and "/api/ask" in js and "/api/feedback" in js
     s, body = get("/api/metrics")
     assert s == 200 and '"feedback"' in body
+    assert json.loads(body)["evals"]["latest"]["passed"]
+    s, page = get("/metrics")
+    assert s == 200 and "Eval gate" in page
     req = urllib.request.Request(BASE + "/api/ask", b'{"question": "Why is checkout-api crashing?"}',
                                  {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=5) as r:

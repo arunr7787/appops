@@ -51,6 +51,8 @@ th { color: var(--muted); font-weight: 600; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .tile { margin: 0; }
 .big { font: 700 26px var(--mono); color: var(--accent); }
+.ok { color: var(--ok); }
+.bad { color: var(--bad); }
 ul, ol { padding-left: 20px; margin: 6px 0; }
 li { margin: 8px 0; }
 details summary { cursor: pointer; }

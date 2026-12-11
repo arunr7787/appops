@@ -15,7 +15,7 @@
 </header>
 <main>
   <h1>Metrics</h1>
-  <p class="sub">Latency, retrieval hits and tool calls from the request log.</p>
+  <p class="sub">Latency, retrieval hits and tool calls from the request log, plus the eval gate.</p>
   <div id="m" class="empty">Loading…</div>
 </main>
 <script>
@@ -24,8 +24,17 @@ fetch("/api/metrics").then((r) => r.json()).then((m) => {
   const tile = (k, v) => `<div class="card tile"><div class="muted">${k}</div><div class="big">${v}</div></div>`;
   const tools = Object.entries(m.tool_calls).map(([k, v]) => `<span class="tag">${esc(k)} ${v}</span>`).join(" ") || '<span class="muted">No tool calls yet.</span>';
   const rows = m.recent.map((r) => `<tr><td>${esc(r.ts)}</td><td>${esc(r.route)}</td><td>${r.status}</td><td>${r.latency_ms} ms</td><td>${r.hit_count ?? ""}</td><td>${esc((r.tools || []).length || "")}</td><td>${esc(r.refused || "")}</td></tr>`).join("");
+  const pc = (x) => Math.round(x * 100) + "%";
+  const state = (ok) => `<span class="${ok ? "ok" : "bad"}">${ok ? "Pass" : "Fail"}</span>`;
+  const last = m.evals.latest;
+  const gate = last
+    ? `<div class="grid">${tile("Gate", state(last.passed))}${tile("Score", pc(last.score))}${Object.entries(last.suites).map(([k, v]) => tile(esc(k[0].toUpperCase() + k.slice(1)), `${v.pass}/${v.total}`)).join("")}</div>
+    <div class="card">${(last.regressions || []).map((c) => `<div><span class="tag">regressed</span> ${esc(c)}</div>`).join("")}${last.failed.map((f) => `<div><span class="tag">failed</span> ${esc(f.suite)}: ${esc(f.case)}</div>`).join("") || (last.passed ? '<span class="muted">No regressions against the baseline.</span>' : "")}</div>
+    <div class="card scroll"><table><tr><th>Run</th><th>Score</th><th>Gate</th></tr>${m.evals.runs.map((r) => `<tr><td>${esc(r.ts)}</td><td>${pc(r.score)}</td><td>${state(r.passed)}</td></tr>`).join("")}</table></div>`
+    : '<div class="card"><span class="muted">No eval runs yet.</span></div>';
   document.getElementById("m").outerHTML = `
     <div class="grid">${tile("Requests", m.requests)}${tile("p50 latency", m.latency_p50_ms + " ms")}${tile("p95 latency", m.latency_p95_ms + " ms")}${tile("Avg retrieval hits", m.avg_hits)}${tile("Refusals", m.refusals)}${tile("Errors", m.errors)}${tile("Helpful", m.feedback.up)}${tile("Not helpful", m.feedback.down)}</div>
+    <h2>Eval gate</h2>${gate}
     <h2>Tool calls</h2><div class="card">${tools}</div>
     <h2>Marked not helpful</h2><div class="card">${m.feedback.recent_down.map((f) => `<div><span class="tag">${esc(f.kind)}</span> ${esc(f.ref)}</div>`).join("") || '<span class="muted">Nothing marked not helpful.</span>'}</div>
     <h2>Recent requests</h2><div class="card scroll">${rows ? `<table><tr><th>Time</th><th>Route</th><th>Status</th><th>Latency</th><th>Hits</th><th>Tools</th><th>Refused</th></tr>${rows}</table>` : '<span class="muted">No requests logged yet.</span>'}</div>`;
