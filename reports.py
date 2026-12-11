@@ -48,7 +48,7 @@ def render(r):
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css"></head>
-<body><header class="top"><a class="brand" href="/">AppOps <span>Desk</span></a><nav><a href="/">Incidents</a><a href="/metrics">Metrics</a></nav></header>
+<body><header class="top"><a class="brand" href="/">AppOps <span>Desk</span></a><nav><a href="/">Incidents</a><a href="/#/ask">Ask</a><a href="/metrics">Metrics</a></nav></header>
 <main>
 <p class="muted">Incident report {e(r['id'])} · {e(r['created'])}</p>
 <div class="row"><h1>{e(i['title'])}</h1><span class="tag sev-{e(i['severity'])}">{e(i['severity'])}</span></div>

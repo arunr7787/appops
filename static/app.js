@@ -114,9 +114,63 @@ function renderDiagnosis(d) {
     <h2>Fix plan</h2><div class="card"><ol>${fix}</ol></div>`;
 }
 
+const EXAMPLES = ["Why is checkout-api crashing?", "How do I fix an OOMKilled pod?", "Why does payments refuse connections?"];
+const chat = [];
+
+function citeList(cites) {
+  return cites.map((c) => `<details><summary><span class="tag">${esc(c.cite)}</span> ${esc(c.title)}</summary><pre>${esc(c.text)}</pre></details>`).join("");
+}
+
+function answerView(r) {
+  if (r.refused) return `<div class="card refused"><strong>Out of scope</strong><div>${esc(r.refused.message)}</div></div>`;
+  const link = r.incident_id ? `<p><a href="#/incident/${r.incident_id}">Open ${esc(r.incident_id)}</a></p>` : "";
+  const note = r.llm_note ? `<div class="muted">${esc(r.llm_note)}</div>` : "";
+  return `<div class="card"><p>${esc(r.answer)}</p>${citeList(r.citations)}${link}${note}</div>`;
+}
+
+function showAsk() {
+  const el = $("#view");
+  el.innerHTML = `
+    <div id="log">${chat.join("") || '<div class="empty">Ask about a failing pod, or name an incident.</div>'}</div>
+    <form id="askform" class="askbar">
+      <input type="text" id="q" maxlength="300" placeholder="Why is checkout-api crashing?" aria-label="Question">
+      <button id="send">Ask</button>
+    </form>
+    <div class="chips">${EXAMPLES.map((x) => `<button type="button" class="ghost ex">${esc(x)}</button>`).join("")}</div>`;
+  $("#askform").onsubmit = (e) => { e.preventDefault(); sendQuestion($("#q").value.trim()); };
+  el.querySelectorAll(".ex").forEach((b) => (b.onclick = () => sendQuestion(b.textContent)));
+}
+
+async function sendQuestion(question) {
+  const btn = $("#send");
+  if (question.length < 2 || btn.disabled) return;
+  btn.disabled = true; btn.textContent = "Asking…";
+  let html;
+  try {
+    html = answerView(await api("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) }));
+  } catch (e) {
+    html = `<div class="card">Could not answer: ${esc(e.message)}</div>`;
+  }
+  chat.push(`<div class="asked">${esc(question)}</div>${html}`);
+  if (location.hash === "#/ask") showAsk();
+}
+
+function setPage(asking) {
+  $("main h1").textContent = asking ? "Ask" : "Application Incidents";
+  $("main .sub").textContent = asking
+    ? "Answers come from the incident tools and playbooks, with citations."
+    : "Diagnose failing Pods, Deployments, StatefulSets, PVCs and Services with cited playbooks and read-only tools.";
+  $("#nav-ask").classList.toggle("on", asking);
+  $("#nav-inc").classList.toggle("on", !asking);
+}
+
 function route() {
   const m = location.hash.match(/^#\/incident\/([\w-]+)/);
-  m ? showIncident(m[1]) : showList();
+  const asking = location.hash === "#/ask";
+  setPage(asking);
+  $("main h1").hidden = $("main .sub").hidden = !!m;
+  if (asking) showAsk();
+  else m ? showIncident(m[1]) : showList();
 }
 addEventListener("hashchange", route);
 route();

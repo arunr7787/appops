@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 import actions
 import agent
+import ask
 import guardrails
 import llm
 import obs
@@ -53,6 +54,17 @@ def search(request: Request, q: str = Query(..., min_length=2, max_length=300), 
     hits = rag.retrieve(q, k)
     request.state.obs.update(hit_count=len(hits), hits=[[h["cite"], h["score"]] for h in hits])
     return {"query": q, "hits": hits}
+
+
+@app.post("/api/ask")
+def ask_question(request: Request, question: str = Body(..., embed=True, min_length=2, max_length=300)):
+    r = ask.ask(question)
+    if "refused" in r:
+        request.state.obs.update(refused=r["refused"]["reason"], hit_count=0)
+    else:
+        request.state.obs.update(mode=r["mode"], tools=r.get("tools", []), hit_count=len(r["citations"]),
+                                 hits=[c["cite"] for c in r["citations"]])
+    return r
 
 
 @app.post("/api/reindex")

@@ -27,6 +27,25 @@ def _call(messages):
         return json.load(r)["choices"][0]["message"]["content"].strip()
 
 
+ANSWER = (
+    "You are a Kubernetes application incident assistant. Answer the question in 2-4 sentences using ONLY "
+    "the playbook excerpts provided. If they do not cover it, say so. Cite playbook ids in square brackets. "
+    "Never suggest control-plane changes."
+)
+
+
+def answer(question, citations):
+    """Return (answer, None) or (None, short reason). Never raises."""
+    if not enabled():
+        return None, None
+    docs = "\n".join(f"[{c['cite']}] {c['text']}" for c in citations)
+    try:
+        return _call([{"role": "system", "content": ANSWER},
+                      {"role": "user", "content": f"Question: {question}\nPlaybooks:\n{docs}"}]), None
+    except Exception as e:
+        return None, type(e).__name__
+
+
 def summarize(result):
     """Return (summary, None) or (None, short reason). Never raises."""
     if not enabled():
