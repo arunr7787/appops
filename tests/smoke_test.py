@@ -1,5 +1,6 @@
 import json
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -22,6 +23,7 @@ def check_ui(html):
     assert "--bg: #070708" in css and "--accent: #d4d0ff" in css
     assert "@media (max-width" in css and "a.block" in css
     assert 'id="view"' in html and "/static/app.js" in html
+    assert "/static/favicon.svg" in html and ".pods td::before" in css
 
 
 def run_local():
@@ -55,6 +57,10 @@ def run_local():
     assert page.status_code == 200 and "image tag" in page.text
     assert "Hanken+Grotesk" in page.text and "imagepull#" in page.text
     assert c.get("/reports/zzzz").status_code == 404 and c.get("/reports/..%2f..%2fapp").status_code == 404
+    gone = c.get("/reports/0000000000")
+    assert gone.status_code == 404 and "Report not found" in gone.text and "/static/style.css" in gone.text
+    assert c.get("/api/reports/0000000000").json()["detail"] == "report not found"
+    assert c.get("/static/favicon.svg").status_code == 200
     r108 = c.post("/api/incidents/inc-108/diagnose").json()
     assert r108["refused"]["reason"] == "control_plane" and "category" not in r108
     assert c.post("/api/incidents/inc-108/report").status_code == 422
@@ -116,6 +122,14 @@ def run_live():
     s, js = get("/static/app.js")
     assert s == 200 and "showIncident" in js and "#/incident/" in js and "renderDiagnosis" in js and "makeReport" in js and "requestAction" in js
     assert "showAsk" in js and "/api/ask" in js and "/api/feedback" in js
+    assert 'data-label="Restarts"' in js
+    s, icon = get("/static/favicon.svg")
+    assert s == 200 and "<svg" in icon
+    try:
+        get("/reports/0000000000")
+        raise AssertionError("missing report should be 404")
+    except urllib.error.HTTPError as e:
+        assert e.code == 404 and "Report not found" in e.read().decode()
     s, body = get("/api/metrics")
     assert s == 200 and '"feedback"' in body
     assert json.loads(body)["evals"]["latest"]["passed"]

@@ -141,7 +141,7 @@ def report_page(rid: str):
     try:
         return reports.render(reports.load(rid))
     except KeyError:
-        raise HTTPException(404, "report not found")
+        return HTMLResponse(reports.missing(), status_code=404)
 
 
 @app.get("/api/metrics")

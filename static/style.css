@@ -65,3 +65,11 @@ details summary { cursor: pointer; }
 .thumbs button { font-weight: 400; font-size: 14px; }
 .thumbs button[aria-pressed="true"] { background: var(--surface-2); border-color: var(--accent); }
 .asked { margin: 16px 0 8px auto; width: fit-content; max-width: 85%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+@media (max-width: 600px) {
+  .pods, .pods tbody, .pods tr, .pods td { display: block; }
+  .pods tr:first-child { display: none; }
+  .pods tr { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .pods tr:last-child { border-bottom: 0; }
+  .pods td { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border: 0; white-space: normal; text-align: right; overflow-wrap: anywhere; }
+  .pods td::before { content: attr(data-label); color: var(--muted); text-align: left; }
+}

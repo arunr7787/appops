@@ -29,14 +29,14 @@ async function showIncident(id) {
   el.innerHTML = '<div class="empty">Loading…</div>';
   try {
     const i = await api("/api/incidents/" + id);
-    const pods = i.pods.map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.phase)}</td><td>${p.ready ? "yes" : "no"}</td><td>${p.restarts}</td><td>${esc(p.reason)}</td></tr>`).join("");
+    const pods = i.pods.map((p) => `<tr><td data-label="Pod">${esc(p.name)}</td><td data-label="Phase">${esc(p.phase)}</td><td data-label="Ready">${p.ready ? "yes" : "no"}</td><td data-label="Restarts">${p.restarts}</td><td data-label="Reason">${esc(p.reason)}</td></tr>`).join("");
     el.innerHTML = `
       <p><a href="#/">← All incidents</a></p>
       <div class="row"><h1>${esc(i.title)}</h1><span class="tag ${sev[i.severity]}">${esc(i.severity)}</span></div>
       <p class="sub">${esc(i.namespace)} · ${esc(i.workload.kind)} ${esc(i.workload.name)}</p>
       <div class="card">${esc(i.description)}</div>
       <h2>Pods</h2>
-      <div class="card scroll">${pods ? `<table><tr><th>Pod</th><th>Phase</th><th>Ready</th><th>Restarts</th><th>Reason</th></tr>${pods}</table>` : '<span class="muted">No pods recorded.</span>'}</div>
+      <div class="card scroll">${pods ? `<table class="pods"><tr><th>Pod</th><th>Phase</th><th>Ready</th><th>Restarts</th><th>Reason</th></tr>${pods}</table>` : '<span class="muted">No pods recorded.</span>'}</div>
       <h2>Events</h2>
       <pre>${esc(i.events.join("\n")) || "No events."}</pre>
       <button id="go">Diagnose</button>

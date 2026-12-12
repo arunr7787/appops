@@ -2,6 +2,25 @@
 
 Incident desk for Kubernetes **application** failures: Pods, Deployments, StatefulSets, PVCs, Services and Endpoints. Retrieves cited playbooks, runs read-only debug tools, and produces a diagnosis with a fix plan and a shareable report. Data is synthetic. Control-plane / etcd / API-server problems are out of scope and get escalated.
 
+## How a diagnosis works
+
+1. Read-only tools collect the workload, pods, events and logs, plus the PVC or Service endpoints when the workload has them.
+2. Rules classify the failure from that output: crash loop, OOM, image pull, probe, pending PVC, stuck StatefulSet volume or missing endpoints.
+3. BM25 retrieval picks the matching playbook chunks, which are shown as citations.
+4. The fix plan lists commands. Anything that changes the cluster needs approval, and nothing is executed.
+
+## Layout
+
+| Path | What it holds |
+|------|---------------|
+| `app.py` | FastAPI routes and request logging |
+| `agent.py`, `tools.py` | diagnosis steps and the allowlisted tools |
+| `rag.py`, `ask.py`, `llm.py` | retrieval, question answering, optional OpenAI step |
+| `guardrails.py`, `actions.py` | input checks and approval requests |
+| `reports.py`, `feedback.py`, `obs.py`, `evals.py` | reports, thumbs, metrics, eval gate |
+| `static/` | web UI |
+| `data/` | playbooks, synthetic cluster, golden evals |
+
 ## Run
 
     pip install -r requirements.txt
@@ -47,9 +66,12 @@ Feedback: each answer and diagnosis has thumbs. `POST /api/feedback` with `{"kin
 
 ## Test
 
-    python3 tests/smoke_test.py            # local + live
+    pip install -r requirements-dev.txt
+    for t in tests/test_*.py; do python3 $t || break; done
+    python3 evals.py
+    python3 tests/smoke_test.py            # local + live, needs the app running
     python3 tests/smoke_test.py --live-only
 
 ## Live process
 
-`scripts/restart.sh` restarts the LaunchAgent `com.arunr.appops-app` and runs the live smoke.
+On macOS the app runs under a LaunchAgent, `~/Library/LaunchAgents/com.arunr.appops-app.plist` (machine-specific, not in the repo). `scripts/restart.sh` runs the eval gate, restarts that agent and runs the live smoke.
