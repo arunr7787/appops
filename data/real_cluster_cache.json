@@ -1,11 +1,109 @@
 {
   "incidents": [
     {
+      "id": "real-pending-test-pending-pod",
+      "title": "test-pending-pod Pending",
+      "namespace": "appops-test",
+      "severity": "medium",
+      "description": "Pod test-pending-pod is Pending and cannot be scheduled",
+      "workload": {
+        "kind": "Pod",
+        "name": "test-pending-pod",
+        "replicas": 1,
+        "ready": 0,
+        "image": null,
+        "env_from": null,
+        "last_rollout": "unknown"
+      },
+      "pods": [
+        {
+          "name": "test-pending-pod",
+          "phase": "Pending",
+          "ready": false,
+          "restarts": 0,
+          "reason": "Scheduling",
+          "node": null
+        }
+      ],
+      "events": [
+        {
+          "type": "Warning",
+          "reason": "FailedScheduling",
+          "message": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
+          "timestamp": "2026-12-13T18:48:55+00:00"
+        }
+      ],
+      "logs": {},
+      "pvc": null,
+      "endpoints": null
+    },
+    {
+      "id": "real-imagepull-test-badimage",
+      "title": "test-badimage ImagePullBackOff",
+      "namespace": "default",
+      "severity": "high",
+      "description": "Pod test-badimage cannot pull image nonexistent/image:latest",
+      "workload": {
+        "kind": "Pod",
+        "name": "test-badimage",
+        "replicas": 1,
+        "ready": 0,
+        "image": "nonexistent/image:latest",
+        "env_from": null,
+        "last_rollout": "unknown"
+      },
+      "pods": [
+        {
+          "name": "test-badimage",
+          "phase": "Pending",
+          "ready": false,
+          "restarts": 0,
+          "reason": "ImagePullBackOff",
+          "node": "lab"
+        }
+      ],
+      "events": [
+        {
+          "type": "Warning",
+          "reason": "Failed",
+          "message": "Error: ImagePullBackOff",
+          "timestamp": "2026-12-13T18:00:31+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "Failed",
+          "message": "Failed to pull image \"nonexistent/image:latest\": failed to pull and unpack image \"docker.io/nonexistent/image:latest\": failed to resolve reference \"docker.io/nonexistent/image:latest\": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed",
+          "timestamp": "2026-12-13T18:14:25+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "Failed",
+          "message": "Error: ErrImagePull",
+          "timestamp": "2026-12-13T18:14:25+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "Failed",
+          "message": "Error: ImagePullBackOff",
+          "timestamp": "2026-12-13T18:16:41+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "Failed",
+          "message": "Failed to pull image \"nonexistent/image:latest\": failed to pull and unpack image \"docker.io/nonexistent/image:latest\": failed to resolve reference \"docker.io/nonexistent/image:latest\": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed",
+          "timestamp": "2026-12-13T18:45:45+00:00"
+        }
+      ],
+      "logs": {},
+      "pvc": null,
+      "endpoints": null
+    },
+    {
       "id": "real-crash-test-crash",
       "title": "test-crash CrashLoopBackOff",
       "namespace": "default",
       "severity": "high",
-      "description": "Pod test-crash is in CrashLoopBackOff with 3 restarts",
+      "description": "Pod test-crash is in CrashLoopBackOff with 5 restarts",
       "workload": {
         "kind": "Pod",
         "name": "test-crash",
@@ -20,18 +118,12 @@
           "name": "test-crash",
           "phase": "Running",
           "ready": false,
-          "restarts": 3,
+          "restarts": 5,
           "reason": "CrashLoopBackOff",
           "node": "lab"
         }
       ],
       "events": [
-        {
-          "type": "Warning",
-          "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(496aa64c-7ad9-4f65-95f9-47979b38ab3a)",
-          "timestamp": "2026-12-13T17:44:36+00:00"
-        },
         {
           "type": "Warning",
           "reason": "BackOff",
@@ -55,6 +147,109 @@
           "reason": "BackOff",
           "message": "Back-off restarting failed container test-crash in pod test-crash_default(af97f7b8-8f5d-4c16-b4a3-1d30b86f8159)",
           "timestamp": "2026-12-13T18:08:10+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "BackOff",
+          "message": "Back-off restarting failed container test-crash in pod test-crash_default(2786866c-c608-4edf-b70f-ede49940a054)",
+          "timestamp": "2026-12-13T18:12:47+00:00"
+        }
+      ],
+      "logs": {},
+      "pvc": null,
+      "endpoints": null
+    },
+    {
+      "id": "real-starterror-test-oom",
+      "title": "test-oom StartError",
+      "namespace": "default",
+      "severity": "high",
+      "description": "Pod test-oom container failed to start: failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"--vm\": executable file not found in $PATH",
+      "workload": {
+        "kind": "Pod",
+        "name": "test-oom",
+        "replicas": 1,
+        "ready": 0,
+        "image": "docker.io/polinux/stress:latest",
+        "env_from": null,
+        "last_rollout": "unknown"
+      },
+      "pods": [
+        {
+          "name": "test-oom",
+          "phase": "Failed",
+          "ready": false,
+          "restarts": 0,
+          "reason": "StartError",
+          "node": "lab"
+        }
+      ],
+      "events": [],
+      "logs": {},
+      "pvc": null,
+      "endpoints": null
+    },
+    {
+      "id": "real-error-test-perm-denied",
+      "title": "test-perm-denied Error",
+      "namespace": "default",
+      "severity": "medium",
+      "description": "Pod test-perm-denied container exited with error: unknown",
+      "workload": {
+        "kind": "Pod",
+        "name": "test-perm-denied",
+        "replicas": 1,
+        "ready": 0,
+        "image": "docker.io/library/nginx:latest",
+        "env_from": null,
+        "last_rollout": "unknown"
+      },
+      "pods": [
+        {
+          "name": "test-perm-denied",
+          "phase": "Failed",
+          "ready": false,
+          "restarts": 0,
+          "reason": "Error",
+          "node": "lab"
+        }
+      ],
+      "events": [],
+      "logs": {},
+      "pvc": null,
+      "endpoints": null
+    },
+    {
+      "id": "real-pending-test-pvc-stuck",
+      "title": "test-pvc-stuck Pending",
+      "namespace": "default",
+      "severity": "medium",
+      "description": "Pod test-pvc-stuck is Pending and cannot be scheduled",
+      "workload": {
+        "kind": "Pod",
+        "name": "test-pvc-stuck",
+        "replicas": 1,
+        "ready": 0,
+        "image": null,
+        "env_from": null,
+        "last_rollout": "unknown"
+      },
+      "pods": [
+        {
+          "name": "test-pvc-stuck",
+          "phase": "Pending",
+          "ready": false,
+          "restarts": 0,
+          "reason": "Scheduling",
+          "node": null
+        }
+      ],
+      "events": [
+        {
+          "type": "Warning",
+          "reason": "FailedScheduling",
+          "message": "0/1 nodes are available: persistentvolumeclaim \"nonexistent-pvc\" not found. not found",
+          "timestamp": "2026-12-13T18:45:55+00:00"
         }
       ],
       "logs": {},
@@ -62,5 +257,5 @@
       "endpoints": null
     }
   ],
-  "ts": 1797185547.7179441
+  "ts": 1797187753.351037
 }

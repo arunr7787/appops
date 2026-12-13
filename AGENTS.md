@@ -19,32 +19,48 @@ Kubernetes incident desk with synthetic + real-cluster monitoring, RAG, and agen
 ## Real-cluster mode
 - **Context**: "lab" (Apple `container` Kubernetes, k8s v1.35.5, control-plane at 127.0.0.1:6445)
 - **Detector**: Background thread polls every 30s, caches to `data/real_cluster_cache.json`
-- **Detection**: CrashLoopBackOff, OOMKilled, ImagePullBackOff, Pending PVCs
+- **Detection patterns**:
+  - Pod-level: CrashLoopBackOff, ImagePullBackOff/ErrImagePull, OOMKilled, StartError, Error (low restarts), Pending (Scheduling or PendingPVC)
+  - Workload-level: Deployment/StatefulSet/DaemonSet unavailable replicas, Service missing endpoints
+  - Pending pods: Detects missing PVCs or scheduling issues
 - **API**: `/api/realcluster/{start,stop,status,scan}` for manual control
-- **Incident IDs**: `real-<type>-<podname[:20]>` pattern (synthetic: `inc-NNN`)
+- **Incident IDs**: 
+  - Pod-level: `real-crash-<podname[:20]>`, `real-imagepull-<podname[:20]>`, `real-oom-<podname[:20]>`, `real-starterror-<podname[:20]>`, `real-error-<podname[:20]>`, `real-pending-<podname[:20]>`
+  - Workload-level: `real-deploy-<name[:20]>`, `real-sts-<name[:20]>`, `real-ds-<name[:20]>`, `real-svc-<name[:20]>`
+  - Synthetic: `inc-NNN`
 
 ## Current state
 - **LLM**: Disabled (no OPENAI_API_KEY), deterministic diagnosis via agent.py rules
 - **Synthetic incidents**: Removed (data/cluster.json now empty)
-- **Real incidents**: 3 detected (real-crash-test-crash, real-imagepull-test-badimage, real-pvc-test-pending-pvc)
+- **Real incidents**: 7 detected (test-crash CrashLoop, test-badimage ImagePull, test-oom StartError, test-perm-denied Error, test-pending-pod Pending, test-pvc-stuck Pending, and deployment issues)
 - **Lab cluster**: Apple container Kubernetes v1.35.5 with test workloads in appops-test namespace
-- **Eval score**: 1.0 (15/15 passing: 3 diagnosis, 7 retrieval, 5 guardrails)
+- **Eval score**: 1.0 (15/15 passing: 2 diagnosis, 7 retrieval, 5 guardrails)
 - **Detector**: Runs automatically on startup via @app.on_event, polls every 30s
 
 ## Testing with broken workloads
 To test real-cluster detection, deploy a workload that fails:
 ```bash
-# CrashLoopBackOff
-kubectl run test-crash --image=busybox --restart=Never -- sh -c "exit 1"
+# CrashLoopBackOff (requires 3+ restarts)
+kubectl run test-crash --image=busybox --restart=OnFailure -- sh -c "exit 1"
 
 # ImagePullBackOff
 kubectl run test-badimage --image=nonexistent/image:latest --restart=Never
 
-# OOMKilled (requires memory limits)
+# StartError (invalid command)
 kubectl run test-oom --image=polinux/stress --restart=Never --stress --memory 50Mi
 
-# Pending PVC (requires storage class that doesn't exist)
-# See data/cluster.json inc-105 for PVC incident schema
+# Error (fails with 0 restarts)
+kubectl run test-perm-denied --image=busybox --restart=Never -- sh -c "chmod 777 /etc/passwd"
+
+# Pending pod (references nonexistent PVC)
+kubectl run test-pending-pod --image=busybox --restart=Never --overrides='{"spec":{"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"nonexistent-pvc"}}]}}'
+
+# Deployment with unavailable replicas
+kubectl create deployment test-broken-deploy --image=nonexistent/image:v1 --replicas=2
+
+# Clean up
+kubectl delete pod test-crash test-badimage test-oom test-perm-denied test-pending-pod
+kubectl delete deployment test-broken-deploy
 ```
 
 ## Architecture
