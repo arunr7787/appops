@@ -215,6 +215,11 @@ def classify(inc, calls):
 _DIAGNOSIS_CACHE = {}
 
 
+def get_cached_diagnosis(incident_id):
+    """Return cached diagnosis for a resolved incident, or None."""
+    return _DIAGNOSIS_CACHE.get(incident_id)
+
+
 def diagnose(incident_id, _fallback=None):
     """Diagnose an incident. If incident is gone and _fallback provided, use that instead."""
     # If we have a cached diagnosis and no fallback, use cache

@@ -150,7 +150,7 @@ def incident(incident_id: str):
 @app.get("/api/incidents/{incident_id}/diagnosis")
 def get_diagnosis(incident_id: str):
     """Get cached diagnosis for an incident, even if the incident is no longer live."""
-    d = agent._DIAGNOSIS_CACHE.get(incident_id)
+    d = agent.get_cached_diagnosis(incident_id)
     if not d:
         raise HTTPException(404, "no cached diagnosis for this incident")
     return d
