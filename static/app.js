@@ -240,9 +240,13 @@ async function requestAction(id, step) {
         // If command was edited (has placeholder), use the edited value
         const cmdInput = box.querySelector(".edit-cmd");
         const cmd = cmdInput ? cmdInput.value : undefined;
-        const endpoint = path === "approve" ? `/api/actions/${x.id}/${path}` : `/api/actions/${x.id}/${path}`;
-        const body = (path === "approve" && cmd) ? JSON.stringify({ cmd }) : undefined;
-        const updated = await api(endpoint, { method: "POST", body });
+        const endpoint = `/api/actions/${x.id}/${path}`;
+        const opts = { method: "POST" };
+        if (path === "approve" && cmd) {
+          opts.headers = { "Content-Type": "application/json" };
+          opts.body = JSON.stringify({ cmd });
+        }
+        const updated = await api(endpoint, opts);
         show(updated);
         // If this was an execution that might have deleted the incident, refresh to show remaining steps
         if (path === "approve" && updated.status === "executed" && updated.execution?.success) {
