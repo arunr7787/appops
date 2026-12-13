@@ -22,7 +22,16 @@ def _save(data):
 
 def request(incident_id, step_no):
     """The command comes from the server-side fix plan, never from the client."""
-    plan = agent.diagnose(incident_id)["fix_plan"]
+    # Use cached diagnosis if available (incident may be gone)
+    if incident_id not in agent._DIAGNOSIS_CACHE:
+        # No cache and incident is gone - we can't build a plan
+        try:
+            plan = agent.diagnose(incident_id)["fix_plan"]
+        except KeyError:
+            raise KeyError(f"incident {incident_id} no longer exists and was never diagnosed")
+    else:
+        plan = agent._DIAGNOSIS_CACHE[incident_id]["fix_plan"]
+    
     if not 0 <= step_no < len(plan):
         raise IndexError("no such fix step")
     step = plan[step_no]

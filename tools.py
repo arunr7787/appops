@@ -13,6 +13,26 @@ def _incident(incident_id):
     if real_inc:
         return real_inc
     
+    # Try agent diagnosis cache
+    import agent
+    if incident_id in agent._DIAGNOSIS_CACHE:
+        diag = agent._DIAGNOSIS_CACHE[incident_id]
+        # Build minimal incident dict from diagnosis
+        return {
+            "id": incident_id,
+            "workload": {"kind": "Pod", "name": incident_id.split("-")[-1] if "-" in incident_id else incident_id},
+            "pods": [],
+            "events": [],
+            "logs": {},
+            "pvc": False,
+            "category": diag.get("category", "unknown"),
+            "resolved": True,
+            "title": diag.get("category", "unknown") + " incident",
+            "namespace": "default",
+            "severity": "medium",
+            "description": "Incident resolved (diagnosis cached)"
+        }
+    
     # Fall back to synthetic
     for i in json.loads(CLUSTER.read_text())["incidents"]:
         if i["id"] == incident_id:

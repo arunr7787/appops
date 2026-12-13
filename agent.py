@@ -198,8 +198,26 @@ def classify(inc, calls):
     return None
 
 
-def diagnose(incident_id):
-    inc, calls = gather(incident_id)
+_DIAGNOSIS_CACHE = {}
+
+
+def diagnose(incident_id, _fallback=None):
+    """Diagnose an incident. If incident is gone and _fallback provided, use that instead."""
+    # If we have a cached diagnosis and no fallback, use cache
+    if _fallback is None and incident_id in _DIAGNOSIS_CACHE:
+        return _DIAGNOSIS_CACHE[incident_id]
+    
+    # Try to gather from live incident; fall back to _fallback or cache
+    if _fallback is not None:
+        inc = _fallback
+        calls = None  # We'll build a minimal tool list from the fallback
+    else:
+        inc, calls = gather(incident_id)
+    
+    if calls is None:
+        # Build synthetic calls list from fallback incident
+        calls = [("get_workload", "what is deployed"), ("list_pods", "pod phase and restarts")]
+    
     found = classify(inc, calls)
     if not found:
         return {"incident_id": incident_id, "category": "unknown", "root_cause": "Evidence does not match a known application failure pattern.",
@@ -216,4 +234,6 @@ def diagnose(incident_id):
         result.update(summary=summary, mode="llm+rules", model=llm.MODEL)
     elif err:
         result["llm_note"] = f"AI summary unavailable ({err}); showing the rule-based diagnosis."
+    
+    _DIAGNOSIS_CACHE[incident_id] = result
     return result
