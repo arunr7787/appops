@@ -1,0 +1,65 @@
+# AppOps Desk
+
+Kubernetes incident desk with synthetic + real-cluster monitoring, RAG, and agent-driven diagnosis.
+
+## Stack
+- **Runtime**: Python 3.9.6 (/usr/bin/python3)
+- **Framework**: FastAPI + uvicorn
+- **Dependencies**: kubernetes 35.0.0 (~/Library/Python/3.9), FastAPI, OpenAI (optional)
+- **Data**: JSON files in `data/` (incidents, RAG docs, evals)
+- **Tests**: Plain Python scripts in `tests/`, run with `python3 tests/test_*.py`
+- **Eval gate**: `python3 evals.py` (PASS_AT=0.9, blocks deploys on regression)
+
+## Local dev
+- **Port**: 8810 (http://127.0.0.1:8810, http://bots:8810 via Tailscale)
+- **LaunchAgent**: ~/Library/LaunchAgents/com.arunr.appops-app.plist
+- **Restart**: `bash scripts/restart.sh` (runs eval gate, restarts LaunchAgent, smoke tests)
+- **Smoke test**: `python3 tests/smoke_test.py` (checks /health, /api/incidents, RAG search)
+
+## Real-cluster mode
+- **Context**: "lab" (Apple `container` Kubernetes, k8s v1.35.5, control-plane at 127.0.0.1:6445)
+- **Detector**: Background thread polls every 30s, caches to `data/real_cluster_cache.json`
+- **Detection**: CrashLoopBackOff, OOMKilled, ImagePullBackOff, Pending PVCs
+- **API**: `/api/realcluster/{start,stop,status,scan}` for manual control
+- **Incident IDs**: `real-<type>-<podname[:20]>` pattern (synthetic: `inc-NNN`)
+
+## Current state
+- **LLM**: Disabled (no OPENAI_API_KEY), deterministic diagnosis via agent.py rules
+- **Synthetic incidents**: 8 (inc-101 to inc-108) in data/cluster.json
+- **Real incidents**: 0 (lab cluster has only kube-system workloads running)
+- **Eval score**: 1.0 (19/19 passing: 7 diagnosis, 7 retrieval, 5 guardrails)
+
+## Testing with broken workloads
+To test real-cluster detection, deploy a workload that fails:
+```bash
+# CrashLoopBackOff
+kubectl run test-crash --image=busybox --restart=Never -- sh -c "exit 1"
+
+# ImagePullBackOff
+kubectl run test-badimage --image=nonexistent/image:latest --restart=Never
+
+# OOMKilled (requires memory limits)
+kubectl run test-oom --image=polinux/stress --restart=Never --stress --memory 50Mi
+
+# Pending PVC (requires storage class that doesn't exist)
+# See data/cluster.json inc-105 for PVC incident schema
+```
+
+## Architecture
+- **tools.py**: Incident data accessors, merges real + synthetic via realcluster.py
+- **agent.py**: Deterministic diagnosis (gather → classify → diagnose), no LLM required
+- **rag.py**: Retrieval-augmented generation for incident search
+- **realcluster.py**: Live cluster polling, background detector thread, cache management
+- **evals.py**: Golden tests vs baseline.json, regression gate
+- **app.py**: FastAPI routes, middleware, static files
+
+## Git
+- **Remote**: github.com:arunr7787/appops.git
+- **Branch**: main
+- **Commits**: No conventional commits (plain messages)
+
+## Notes
+- `data/real_cluster_cache.json` is committed (not gitignored) so cache survives restarts
+- All tests must pass before commit; evals.py score must be ≥0.9
+- Real incidents currently have empty `logs: {}` (on-demand log fetch not yet implemented)
+- Detector runs automatically on app startup if "lab" context exists
