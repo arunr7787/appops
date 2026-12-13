@@ -21,6 +21,10 @@ Incident desk for Kubernetes **application** failures: Pods, Deployments, Statef
 | `static/` | web UI |
 | `data/` | playbooks, synthetic cluster, golden evals |
 
+## Password
+
+Set `DASHBOARD_PASSWORD=...` in `.env` and every new device has to sign in once. The machine running the desk (`127.0.0.1`) is not asked. Without the line the page stays open.
+
 ## Run
 
     pip install -r requirements.txt

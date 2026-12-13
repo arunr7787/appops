@@ -19,11 +19,13 @@ import rag
 import realcluster
 import reports
 import tools
+from dashboard_auth import LoginGate
 
 ROOT = Path(__file__).parent
 PORT = int(os.getenv("PORT", "8810"))
 
 app = FastAPI(title="AppOps Desk")
+app.add_middleware(LoginGate)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
