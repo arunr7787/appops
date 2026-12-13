@@ -66,7 +66,7 @@
       "title": "test-crash CrashLoopBackOff",
       "namespace": "default",
       "severity": "high",
-      "description": "Pod test-crash is in CrashLoopBackOff with 4 restarts",
+      "description": "Pod test-crash is in CrashLoopBackOff with 1 restarts",
       "workload": {
         "kind": "Pod",
         "name": "test-crash",
@@ -81,7 +81,7 @@
           "name": "test-crash",
           "phase": "Running",
           "ready": false,
-          "restarts": 4,
+          "restarts": 1,
           "reason": "CrashLoopBackOff",
           "node": "lab"
         }
@@ -96,26 +96,26 @@
         {
           "type": "Warning",
           "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(00b6c355-70a2-47a4-b290-7f7efa2223cf)",
-          "timestamp": "2026-12-13T15:14:05+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(d12a6fdd-ed7c-46e7-8d4f-6149363e21f1)",
-          "timestamp": "2026-12-13T15:20:37+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(adfda5b4-98e7-4095-9f5e-38b6acf05898)",
-          "timestamp": "2026-12-13T15:27:24+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "BackOff",
           "message": "Back-off restarting failed container test-crash in pod test-crash_default(1ceb91fc-73e2-4af7-bcc7-4a68f4b0d5a7)",
           "timestamp": "2026-12-13T15:33:02+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "BackOff",
+          "message": "Back-off restarting failed container test-crash in pod test-crash_default(c574e614-bba7-47d9-aff2-5f7fb1131fdb)",
+          "timestamp": "2026-12-13T16:07:07+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "BackOff",
+          "message": "Back-off restarting failed container test-crash in pod test-crash_default(056957fa-dc12-49e8-a830-757b26afb83f)",
+          "timestamp": "2026-12-13T16:23:29+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "BackOff",
+          "message": "Back-off restarting failed container test-crash in pod test-crash_default(a2eb1738-a224-4f0e-8061-055335666f57)",
+          "timestamp": "2026-12-13T16:29:53+00:00"
         }
       ],
       "logs": {},
@@ -123,5 +123,5 @@
       "endpoints": null
     }
   ],
-  "ts": 1797177956.239084
+  "ts": 1797179421.022655
 }

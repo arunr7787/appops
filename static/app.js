@@ -207,12 +207,17 @@ function actionView(a) {
   }
   
   // Pending approval state
+  const hasPlaceholder = a.cmd && (a.cmd.includes("<image>") || a.cmd.includes("<correct-image>"));
+  const cmdDisplay = hasPlaceholder 
+    ? `<input type="text" class="edit-cmd" value="${esc(a.cmd)}" />`
+    : `<code>${esc(a.cmd || a.text)}</code>`;
+  
   return `
     <div class="card action-card action-pending">
       <div class="action-header">
         <span class="tag sev-med">⏳ Awaiting your decision</span>
       </div>
-      <div class="action-command"><code>${esc(a.cmd || a.text)}</code></div>
+      <div class="action-command">${cmdDisplay}</div>
       <div class="action-decision">
         <button class="primary ap" title="Approve and execute this command">
           ✓ Approve & Run
@@ -231,12 +236,58 @@ async function requestAction(id, step) {
     const a = await api(`/api/incidents/${id}/actions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ step }) });
     const show = (x) => {
       box.innerHTML = actionView(x);
-      const decide = (path) => async () => show(await api(`/api/actions/${x.id}/${path}`, { method: "POST" }));
+      const decide = (path) => async () => {
+        // If command was edited (has placeholder), use the edited value
+        const cmdInput = box.querySelector(".edit-cmd");
+        const cmd = cmdInput ? cmdInput.value : undefined;
+        const endpoint = path === "approve" ? `/api/actions/${x.id}/${path}` : `/api/actions/${x.id}/${path}`;
+        const body = (path === "approve" && cmd) ? JSON.stringify({ cmd }) : undefined;
+        const updated = await api(endpoint, { method: "POST", body });
+        show(updated);
+        // If this was an execution that might have deleted the incident, refresh to show remaining steps
+        if (path === "approve" && updated.status === "executed" && updated.execution?.success) {
+          await refreshAfterAction(id, step);
+        }
+      };
       if (box.querySelector(".ap")) { box.querySelector(".ap").onclick = decide("approve"); box.querySelector(".rj").onclick = decide("reject"); }
     };
     show(a);
   } catch (e) {
     box.textContent = "Could not request approval: " + e.message;
+  }
+}
+
+async function refreshAfterAction(id, completedStep) {
+  // Small delay to let the cluster state settle after pod deletion
+  await new Promise(resolve => setTimeout(resolve, 500));
+  
+  // Try to reload the incident, fall back to cached diagnosis if gone
+  try {
+    await api("/api/incidents/" + id);  // Just check if it still exists
+    // Incident still exists, just re-render the diagnosis
+    const d = await api("/api/incidents/" + id + "/diagnosis");
+    const diagDiv = $("#diag");
+    if (diagDiv) {
+      diagDiv.innerHTML = renderDiagnosisContent(d) + thumbs(newThumbs("diagnosis", id)) + 
+        '<button class="ghost" id="rep">Create shareable report</button> <span id="replink"></span>';
+      $("#rep").onclick = () => makeReport(id);
+      $("#thumbs-diag").innerHTML = thumbs(newThumbs("diagnosis", id));
+      diagDiv.querySelectorAll(".ask").forEach((b) => (b.onclick = () => requestAction(id, +b.dataset.step)));
+    }
+  } catch (e) {
+    // Incident gone, show cached diagnosis with banner
+    try {
+      const d = await api("/api/incidents/" + id + "/diagnosis");
+      const diagDiv = $("#diag");
+      if (diagDiv) {
+        diagDiv.innerHTML = renderDiagnosis(d, true) + thumbs(newThumbs("diagnosis", id)) + 
+          '<button class="ghost" id="rep">Create shareable report</button> <span id="replink"></span>';
+        $("#rep").onclick = () => makeReport(id);
+        diagDiv.querySelectorAll(".ask").forEach((b) => (b.onclick = () => requestAction(id, +b.dataset.step)));
+      }
+    } catch (e2) {
+      // No cache either, nothing to refresh
+    }
   }
 }
 

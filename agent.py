@@ -190,7 +190,7 @@ def classify(inc, calls):
             ))
             fix_steps.append(step(
                 "Recreate with corrected spec", 
-                f"kubectl -n {ns} run {name} --image=<image> --restart=Never # or kubectl apply -f <yaml>", 
+                f"kubectl -n {ns} run {name} --image=\"<image>\" --restart=Never # or kubectl apply -f <yaml>", 
                 True
             ))
         else:

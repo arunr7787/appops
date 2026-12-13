@@ -91,7 +91,7 @@ def execute_command(cmd, timeout=30):
         }
 
 
-def decide(aid, approve):
+def decide(aid, approve, cmd=None):
     data = _load()
     if aid not in data:
         raise KeyError(aid)
@@ -99,11 +99,15 @@ def decide(aid, approve):
     if a["status"] != "pending_approval":
         raise ValueError(f"already {a['status']}")
     
+    # Use override command if provided (for editable commands with placeholders)
+    cmd_to_run = cmd if (cmd and approve) else a["cmd"]
+    
     if approve:
         # Execute the command
-        exec_result = execute_command(a["cmd"])
+        exec_result = execute_command(cmd_to_run)
         a["status"] = "executed" if exec_result["success"] else "failed"
         a["execution"] = exec_result
+        a["cmd"] = cmd_to_run  # Store the actual command that was run
         a["note"] = (
             f"✅ Command executed successfully (exit code {exec_result['returncode']})" 
             if exec_result["success"] 

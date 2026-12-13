@@ -1,5 +1,6 @@
 import os
 import time
+import json
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -211,11 +212,17 @@ def metrics_page():
 @app.post("/api/incidents/{incident_id}/actions")
 def request_action(request: Request, incident_id: str, step: int = Body(..., embed=True)):
     try:
-        if guardrails.check_incident(tools.get_incident(incident_id)):
-            raise HTTPException(422, "out of scope: escalate to the platform team")
+        # Check guardrails if incident still exists, skip if gone (cached diagnosis)
+        try:
+            incident = tools.get_incident(incident_id)
+            if guardrails.check_incident(incident):
+                raise HTTPException(422, "out of scope: escalate to the platform team")
+        except KeyError:
+            # Incident gone, but we may have a cached diagnosis - actions.request handles the fallback
+            pass
         act = actions.request(incident_id, step)
-    except KeyError:
-        raise HTTPException(404, "unknown incident")
+    except KeyError as e:
+        raise HTTPException(404, str(e))
     except IndexError as e:
         raise HTTPException(404, str(e))
     except ValueError as e:
@@ -224,9 +231,20 @@ def request_action(request: Request, incident_id: str, step: int = Body(..., emb
     return act
 
 
-def _decide(request: Request, aid: str, approve: bool):
+async def _decide(request: Request, aid: str, approve: bool):
     try:
-        act = actions.decide(aid, approve)
+        # Check if request has a body with an edited command
+        body = None
+        if request.headers.get("content-type") == "application/json":
+            try:
+                body_bytes = await request.body()
+                if body_bytes:
+                    body = json.loads(body_bytes.decode())
+            except Exception:
+                body = None
+        cmd_override = body.get("cmd") if isinstance(body, dict) else None
+        
+        act = actions.decide(aid, approve, cmd=cmd_override)
     except KeyError:
         raise HTTPException(404, "unknown action")
     except ValueError as e:
@@ -236,13 +254,13 @@ def _decide(request: Request, aid: str, approve: bool):
 
 
 @app.post("/api/actions/{aid}/approve")
-def approve_action(request: Request, aid: str):
-    return _decide(request, aid, True)
+async def approve_action(request: Request, aid: str):
+    return await _decide(request, aid, True)
 
 
 @app.post("/api/actions/{aid}/reject")
-def reject_action(request: Request, aid: str):
-    return _decide(request, aid, False)
+async def reject_action(request: Request, aid: str):
+    return await _decide(request, aid, False)
 
 
 @app.get("/api/actions")
