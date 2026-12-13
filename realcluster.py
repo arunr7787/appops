@@ -210,8 +210,8 @@ def detect_failures(context="lab"):
                         "endpoints": None
                     })
                 
-                # ImagePullBackOff
-                if cs.state.waiting and cs.state.waiting.reason == "ImagePullBackOff":
+                # ImagePullBackOff or ErrImagePull
+                if cs.state.waiting and cs.state.waiting.reason in ("ImagePullBackOff", "ErrImagePull"):
                     incidents.append({
                         "id": f"real-imagepull-{pod_name[:20]}",
                         "title": f"{pod_name} ImagePullBackOff",

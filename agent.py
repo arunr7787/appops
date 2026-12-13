@@ -188,9 +188,10 @@ def classify(inc, calls):
                 f"kubectl -n {ns} delete pod/{name}", 
                 True
             ))
+            image = wl.get("image", "busybox")
             fix_steps.append(step(
                 "Recreate with corrected spec", 
-                f"kubectl -n {ns} run {name} --image=\"<image>\" --restart=Never # or kubectl apply -f <yaml>", 
+                f"kubectl -n {ns} run {name} --image=\"{image}\" --restart=Never # or kubectl apply -f <yaml>", 
                 True
             ))
         else:
