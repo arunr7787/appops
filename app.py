@@ -1,8 +1,7 @@
 import os
+import time
 from pathlib import Path
 from typing import Literal, Optional
-
-import time
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
@@ -143,6 +142,15 @@ def incident(incident_id: str):
         return tools.get_incident(incident_id)
     except KeyError:
         raise HTTPException(404, "unknown incident")
+
+
+@app.get("/api/incidents/{incident_id}/diagnosis")
+def get_diagnosis(incident_id: str):
+    """Get cached diagnosis for an incident, even if the incident is no longer live."""
+    d = agent._DIAGNOSIS_CACHE.get(incident_id)
+    if not d:
+        raise HTTPException(404, "no cached diagnosis for this incident")
+    return d
 
 
 @app.post("/api/incidents/{incident_id}/diagnose")

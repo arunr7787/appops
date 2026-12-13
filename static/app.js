@@ -43,7 +43,23 @@ async function showIncident(id) {
       <div id="diag"></div>`;
     $("#go").onclick = () => diagnose(id);
   } catch (e) {
-    el.innerHTML = `<p><a href="#/">← All incidents</a></p><div class="empty">${esc(e.message)}</div>`;
+    // Incident may be gone but diagnosis might still be cached
+    try {
+      const d = await api("/api/incidents/" + id + "/diagnosis");
+      const cached = renderDiagnosis(d, true);
+      el.innerHTML = `
+        <p><a href="#/">← All incidents</a></p>
+        <h1>${esc(d.title)}</h1>
+        <p class="sub">${esc(d.namespace)} · ${esc(d.category)} · confidence ${esc(d.confidence)}</p>
+        ${cached}
+        <div class="thumbs-placeholder" id="thumbs-diag"></div>
+        <button class="ghost" id="rep">Create shareable report</button> <span id="replink"></span>`;
+      $("#rep").onclick = () => makeReport(id);
+      $("#thumbs-diag").innerHTML = thumbs(newThumbs("diagnosis", id));
+      document.querySelectorAll(".ask").forEach((b) => (b.onclick = () => requestAction(id, +b.dataset.step)));
+    } catch (e2) {
+      el.innerHTML = `<p><a href="#/">← All incidents</a></p><div class="empty">${esc(e.message)}</div>`;
+    }
   }
 }
 
@@ -58,15 +74,83 @@ async function diagnose(id) {
       btn.disabled = false; btn.textContent = "Diagnose";
       return;
     }
-    out.innerHTML = renderDiagnosis(d)
-      + thumbs(newThumbs("diagnosis", id))
-      + '<button class="ghost" id="rep">Create shareable report</button> <span id="replink"></span>';
+    out.innerHTML = renderDiagnosis(d) + thumbs(newThumbs("diagnosis", id)) + '<button class="ghost" id="rep">Create shareable report</button> <span id="replink"></span>';
     $("#rep").onclick = () => makeReport(id);
     out.querySelectorAll(".ask").forEach((b) => (b.onclick = () => requestAction(id, +b.dataset.step)));
   } catch (e) {
     out.innerHTML = `<div class="card">Diagnosis failed: ${esc(e.message)}</div>`;
   }
   btn.disabled = false; btn.textContent = "Diagnose again";
+}
+
+function renderDiagnosis(d, isCached = false) {
+  if (d.refused) {
+    return `<div class="card refused"><strong>Out of scope</strong><div>${esc(d.refused.message)}</div></div>`;
+  }
+  const banner = isCached ? '<div class="card" style="background: #fff3cd; border-left: 4px solid #ffc107; margin-bottom: 1rem;"><strong>⚠️ Incident resolved</strong> — showing cached diagnosis from when this incident was active.</div>' : '';
+  return banner + renderDiagnosisContent(d);
+}
+
+function renderDiagnosisContent(d) {
+  const ev = d.evidence.map((e) => `<li><span class="tag">${esc(e.tool)}</span> ${esc(e.finding)}</li>`).join("");
+  const cites = d.citations.map((c) => `<details class="card"><summary><span class="tag">${esc(c.cite)}</span> ${esc(c.title)}</summary><pre>${esc(c.text)}</pre></details>`).join("");
+  
+  // Build fix plan with sequential workflow
+  const mutatingSteps = d.fix_plan.filter(s => s.mutating);
+  const readOnlySteps = d.fix_plan.filter(s => !s.mutating);
+  
+  const fix = d.fix_plan.map((s, i) => {
+    const isLast = i === d.fix_plan.length - 1;
+    let approvalUI = "";
+    if (s.mutating) {
+      approvalUI = `
+        <div class="approval-box">
+          <div class="approval-info">
+            <span class="tag sev-med">⚠️ Requires approval</span>
+            <span class="approval-step">Step ${i + 1} of ${d.fix_plan.length}</span>
+          </div>
+          <div class="approval-actions">
+            <button class="primary ask" data-step="${i}" title="Request approval to execute this command">
+              ✓ Request approval
+            </button>
+            <span class="approval-note">${isLast ? 'This is the final step' : 'After approval, execute the next step'}</span>
+          </div>
+          <div class="act" id="act${i}"></div>
+        </div>`;
+    } else {
+      approvalUI = `<div class="readonly-note"><span class="tag">ℹ️ Read-only</span> No approval needed · runs automatically after previous step</div>`;
+    }
+    
+    return `
+      <li class="fix-step ${s.mutating ? 'needs-approval' : 'read-only'}" data-step="${i}">
+        <div class="fix-content">
+          <div class="fix-text">${esc(s.text)}</div>
+          ${s.cmd ? `<pre class="fix-cmd">${esc(s.cmd)}</pre>` : ""}
+        </div>
+        ${approvalUI}
+      </li>`;
+  }).join("");
+  
+  const approvalSummary = mutatingSteps.length > 0 
+    ? `<div class="approval-summary">
+        <strong>Execute steps sequentially: ${mutatingSteps.length} of ${d.fix_plan.length} steps need approval</strong>
+        <p class="muted">Complete each step in order. Approving a mutating step runs it immediately, then proceed to the next step.</p>
+      </div>`
+    : `<div class="approval-summary all-readonly">
+        <strong>All steps are read-only</strong>
+        <p class="muted">No approval needed for these diagnostic commands.</p>
+      </div>`;
+  
+  const tl = d.tools.map((t) => `<span class="tag" title="${esc(t.why)}">${esc(t.tool)}</span>`).join(" ");
+  const note = d.summary ? `<div class="card"><span class="tag">AI summary · ${esc(d.model)}</span><p>${esc(d.summary)}</p></div>`
+    : d.llm_note ? `<div class="muted">${esc(d.llm_note)}</div>` : "";
+    
+  return `
+    <h2>Root cause</h2><div class="card"><strong>${esc(d.root_cause)}</strong><div class="muted">${esc(d.category)} · confidence ${esc(d.confidence)} · ${esc(d.mode)}</div></div>
+    ${note}
+    <h2>Evidence</h2><div class="card"><ul>${ev || "<li>No matching evidence.</li>"}</ul><div>${tl}</div></div>
+    <h2>Playbook citations</h2>${cites || '<div class="muted">No playbook matched.</div>'}
+    <h2>Fix plan</h2>${approvalSummary}<div class="card"><ol class="fix-plan-list">${fix}</ol></div>`;
 }
 
 function actionView(a) {
@@ -164,68 +248,6 @@ async function makeReport(id) {
   } catch (e) {
     link.textContent = "Could not create report: " + e.message;
   }
-}
-
-function renderDiagnosis(d) {
-  const ev = d.evidence.map((e) => `<li><span class="tag">${esc(e.tool)}</span> ${esc(e.finding)}</li>`).join("");
-  const cites = d.citations.map((c) => `<details class="card"><summary><span class="tag">${esc(c.cite)}</span> ${esc(c.title)}</summary><pre>${esc(c.text)}</pre></details>`).join("");
-  
-  // Build fix plan with sequential workflow
-  const mutatingSteps = d.fix_plan.filter(s => s.mutating);
-  const readOnlySteps = d.fix_plan.filter(s => !s.mutating);
-  
-  const fix = d.fix_plan.map((s, i) => {
-    const isLast = i === d.fix_plan.length - 1;
-    let approvalUI = "";
-    if (s.mutating) {
-      approvalUI = `
-        <div class="approval-box">
-          <div class="approval-info">
-            <span class="tag sev-med">⚠️ Requires approval</span>
-            <span class="approval-step">Step ${i + 1} of ${d.fix_plan.length}</span>
-          </div>
-          <div class="approval-actions">
-            <button class="primary ask" data-step="${i}" title="Request approval to execute this command">
-              ✓ Request approval
-            </button>
-            <span class="approval-note">${isLast ? 'This is the final step' : 'After approval, execute the next step'}</span>
-          </div>
-          <div class="act" id="act${i}"></div>
-        </div>`;
-    } else {
-      approvalUI = `<div class="readonly-note"><span class="tag">ℹ️ Read-only</span> No approval needed · runs automatically after previous step</div>`;
-    }
-    
-    return `
-      <li class="fix-step ${s.mutating ? 'needs-approval' : 'read-only'}" data-step="${i}">
-        <div class="fix-content">
-          <div class="fix-text">${esc(s.text)}</div>
-          ${s.cmd ? `<pre class="fix-cmd">${esc(s.cmd)}</pre>` : ""}
-        </div>
-        ${approvalUI}
-      </li>`;
-  }).join("");
-  
-  const approvalSummary = mutatingSteps.length > 0 
-    ? `<div class="approval-summary">
-        <strong>Execute steps sequentially: ${mutatingSteps.length} of ${d.fix_plan.length} steps need approval</strong>
-        <p class="muted">Complete each step in order. Approving a mutating step runs it immediately, then proceed to the next step.</p>
-      </div>`
-    : `<div class="approval-summary all-readonly">
-        <strong>All steps are read-only</strong>
-        <p class="muted">No approval needed for these diagnostic commands.</p>
-      </div>`;
-  
-  const tl = d.tools.map((t) => `<span class="tag" title="${esc(t.why)}">${esc(t.tool)}</span>`).join(" ");
-  const note = d.summary ? `<div class="card"><span class="tag">AI summary · ${esc(d.model)}</span><p>${esc(d.summary)}</p></div>`
-    : d.llm_note ? `<div class="muted">${esc(d.llm_note)}</div>` : "";
-    
-  return `
-    <h2>Root cause</h2><div class="card"><strong>${esc(d.root_cause)}</strong><div class="muted">${esc(d.category)} · confidence ${esc(d.confidence)} · ${esc(d.mode)}</div></div>
-    ${note}
-    <h2>Evidence</h2><div class="card"><ul>${ev || "<li>No matching evidence.</li>"}</ul><div>${tl}</div></div>
-    <h2>Playbook citations</h2>${cites || '<div class="muted">No playbook matched.</div>'}
-    <h2>Fix plan</h2>${approvalSummary}<div class="card"><ol class="fix-plan-list">${fix}</ol></div>`;
 }
 
 const EXAMPLES = ["Why is checkout-api crashing?", "How do I fix an OOMKilled pod?", "Why does payments refuse connections?"];
