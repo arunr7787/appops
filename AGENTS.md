@@ -49,11 +49,11 @@ kubectl run test-oom --image=polinux/stress --restart=Never --stress --memory 50
 
 ## Architecture
 - **tools.py**: Incident data accessors (real-only now, no synthetic merge)
-- **agent.py**: Deterministic diagnosis (gather → classify → diagnose), no LLM required
+- **agent.py**: Deterministic diagnosis (gather → classify → diagnose), no LLM required; maintains `_DIAGNOSIS_CACHE` for cache fallback when incidents disappear
 - **rag.py**: Retrieval-augmented generation for incident search
 - **realcluster.py**: Live cluster polling, background detector thread, cache management
 - **evals.py**: Golden tests vs baseline.json, regression gate
-- **actions.py**: Fix plan execution (approve → run commands via subprocess, show results)
+- **actions.py**: Fix plan execution (approve → run commands via subprocess, show results); uses cached fix plan if incident gone
 - **app.py**: FastAPI routes, middleware, static files, startup detector hook
 
 ## Action approval flow
@@ -62,6 +62,7 @@ kubectl run test-oom --image=polinux/stress --restart=Never --stress --memory 50
 - POST `/api/actions/{aid}/approve` executes the command and stores execution result
 - Execution result includes: `success`, `stdout`, `stderr`, `exit_code`, `executed_at`
 - Frontend shows execution output with success (green) or failure (red) styling
+- **Cache fallback**: If incident disappears mid-fix-plan (e.g., pod deleted), agent.py's `_DIAGNOSIS_CACHE` preserves the diagnosis and fix plan so remaining steps can still be approved and executed
 
 ## Git
 - **Remote**: github.com:arunr7787/appops.git
@@ -75,3 +76,6 @@ kubectl run test-oom --image=polinux/stress --restart=Never --stress --memory 50
 - Detector runs automatically on app startup if "lab" context exists
 - Action execution runs commands via `subprocess.run()` with 30s timeout
 - Executed commands are marked as "executed" (success) or "failed" (error) with full output capture
+- **Diagnosis cache**: `_DIAGNOSIS_CACHE` in agent.py is in-memory only, so diagnoses are lost on app restart; a pod deleted before its first diagnosis cannot be actioned
+- **Eval gate limitation**: Runs in separate process without access to in-memory `_DIAGNOSIS_CACHE`, so both incidents must be live in cluster for diagnosis test cases to pass
+- **Detection latency**: Crashloop detection requires ~3 restarts, worst-case latency ~30-45s after pod creation
