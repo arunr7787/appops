@@ -66,7 +66,7 @@
       "title": "test-crash CrashLoopBackOff",
       "namespace": "default",
       "severity": "high",
-      "description": "Pod test-crash is in CrashLoopBackOff with 7 restarts",
+      "description": "Pod test-crash is in CrashLoopBackOff with 10 restarts",
       "workload": {
         "kind": "Pod",
         "name": "test-crash",
@@ -81,18 +81,12 @@
           "name": "test-crash",
           "phase": "Running",
           "ready": false,
-          "restarts": 7,
+          "restarts": 10,
           "reason": "CrashLoopBackOff",
           "node": "lab"
         }
       ],
       "events": [
-        {
-          "type": "Warning",
-          "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(a2eb1738-a224-4f0e-8061-055335666f57)",
-          "timestamp": "2026-12-13T16:29:53+00:00"
-        },
         {
           "type": "Warning",
           "reason": "BackOff",
@@ -103,7 +97,7 @@
           "type": "Warning",
           "reason": "BackOff",
           "message": "Back-off restarting failed container test-crash in pod test-crash_default(496aa64c-7ad9-4f65-95f9-47979b38ab3a)",
-          "timestamp": "2026-12-13T17:27:02+00:00"
+          "timestamp": "2026-12-13T17:43:19+00:00"
         }
       ],
       "logs": {},
@@ -111,5 +105,5 @@
       "endpoints": null
     }
   ],
-  "ts": 1797182849.747148
+  "ts": 1797183846.057215
 }
