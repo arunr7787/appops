@@ -71,8 +71,74 @@ async function diagnose(id) {
 
 function actionView(a) {
   const done = a.status !== "pending_approval";
-  return `<div class="card"><span class="tag">${esc(a.status.replace(/_/g, " "))}</span> <code>${esc(a.cmd || a.text)}</code>
-    ${done ? `<div class="muted">${esc(a.note)}</div>` : '<button class="ap">Approve</button> <button class="ghost rj">Reject</button>'}</div>`;
+  
+  if (done) {
+    // Determine status styling and icon
+    let statusClass, statusIcon, statusTag;
+    if (a.status === "executed") {
+      const success = a.execution?.success;
+      statusClass = success ? "executed-success" : "executed-failed";
+      statusIcon = success ? "✅" : "❌";
+      statusTag = success ? "executed" : "failed";
+    } else if (a.status === "rejected") {
+      statusClass = "rejected";
+      statusIcon = "🚫";
+      statusTag = "rejected";
+    } else {
+      statusClass = a.status;
+      statusIcon = "⏳";
+      statusTag = a.status.replace(/_/g, " ");
+    }
+    
+    // Build execution result display
+    let executionResult = "";
+    if (a.execution) {
+      const exec = a.execution;
+      const successClass = exec.success ? "ok" : "bad";
+      executionResult = `
+        <div class="execution-result ${successClass}">
+          <div class="execution-status">
+            <span class="execution-icon">${statusIcon}</span>
+            <span class="execution-text">
+              ${exec.success ? "Command executed successfully" : "Command failed"}
+            </span>
+          </div>
+          ${exec.stdout ? `<div class="execution-output"><strong>Output:</strong><pre>${esc(exec.stdout)}</pre></div>` : ""}
+          ${exec.stderr ? `<div class="execution-error"><strong>Error:</strong><pre>${esc(exec.stderr)}</pre></div>` : ""}
+          ${exec.executed_at ? `<div class="execution-time muted">Executed: ${esc(exec.executed_at)}</div>` : ""}
+        </div>`;
+    }
+    
+    return `
+      <div class="card action-card action-${statusClass}">
+        <div class="action-header">
+          <span class="tag ${a.status === "executed" && a.execution?.success ? "sev-low" : a.status === "rejected" ? "sev-high" : "sev-med"}">
+            ${statusIcon} ${esc(statusTag)}
+          </span>
+        </div>
+        <div class="action-command"><code>${esc(a.cmd || a.text)}</code></div>
+        ${executionResult}
+        ${a.note && !a.execution ? `<div class="action-note muted">${esc(a.note)}</div>` : ""}
+      </div>`;
+  }
+  
+  // Pending approval state
+  return `
+    <div class="card action-card action-pending">
+      <div class="action-header">
+        <span class="tag sev-med">⏳ Awaiting your decision</span>
+      </div>
+      <div class="action-command"><code>${esc(a.cmd || a.text)}</code></div>
+      <div class="action-decision">
+        <button class="primary ap" title="Approve and execute this command">
+          ✓ Approve & Run
+        </button>
+        <button class="ghost rj" title="Reject this command">
+          ✗ Reject
+        </button>
+        <span class="decision-note">Approving will execute this command automatically</span>
+      </div>
+    </div>`;
 }
 
 async function requestAction(id, step) {
@@ -103,16 +169,62 @@ async function makeReport(id) {
 function renderDiagnosis(d) {
   const ev = d.evidence.map((e) => `<li><span class="tag">${esc(e.tool)}</span> ${esc(e.finding)}</li>`).join("");
   const cites = d.citations.map((c) => `<details class="card"><summary><span class="tag">${esc(c.cite)}</span> ${esc(c.title)}</summary><pre>${esc(c.text)}</pre></details>`).join("");
-  const fix = d.fix_plan.map((s, i) => `<li>${esc(s.text)}${s.cmd ? `<pre>${esc(s.cmd)}</pre>` : ""}${s.mutating ? `<span class="tag sev-med">needs approval</span> <button class="ghost ask" data-step="${i}">Request approval</button><div class="act" id="act${i}"></div>` : ""}</li>`).join("");
+  
+  // Build fix plan with clearer approval flow
+  const mutatingSteps = d.fix_plan.filter(s => s.mutating);
+  const readOnlySteps = d.fix_plan.filter(s => !s.mutating);
+  
+  const fix = d.fix_plan.map((s, i) => {
+    let approvalUI = "";
+    if (s.mutating) {
+      approvalUI = `
+        <div class="approval-box">
+          <div class="approval-info">
+            <span class="tag sev-med">⚠️ Requires approval</span>
+            <span class="approval-step">Step ${i + 1} of ${d.fix_plan.length}</span>
+          </div>
+          <div class="approval-actions">
+            <button class="primary ask" data-step="${i}" title="Request approval to execute this command">
+              ✓ Request approval
+            </button>
+            <span class="approval-note">You'll be able to review and approve/reject before execution</span>
+          </div>
+          <div class="act" id="act${i}"></div>
+        </div>`;
+    } else {
+      approvalUI = `<div class="readonly-note"><span class="tag">ℹ️ Read-only</span> No approval needed</div>`;
+    }
+    
+    return `
+      <li class="fix-step ${s.mutating ? 'needs-approval' : 'read-only'}">
+        <div class="fix-content">
+          <div class="fix-text">${esc(s.text)}</div>
+          ${s.cmd ? `<pre class="fix-cmd">${esc(s.cmd)}</pre>` : ""}
+        </div>
+        ${approvalUI}
+      </li>`;
+  }).join("");
+  
+  const approvalSummary = mutatingSteps.length > 0 
+    ? `<div class="approval-summary">
+        <strong>${mutatingSteps.length} of ${d.fix_plan.length} steps require approval</strong>
+        <p class="muted">Read-only steps execute immediately. Steps that modify the cluster need your approval.</p>
+      </div>`
+    : `<div class="approval-summary all-readonly">
+        <strong>All steps are read-only</strong>
+        <p class="muted">No approval needed for these diagnostic commands.</p>
+      </div>`;
+  
   const tl = d.tools.map((t) => `<span class="tag" title="${esc(t.why)}">${esc(t.tool)}</span>`).join(" ");
   const note = d.summary ? `<div class="card"><span class="tag">AI summary · ${esc(d.model)}</span><p>${esc(d.summary)}</p></div>`
     : d.llm_note ? `<div class="muted">${esc(d.llm_note)}</div>` : "";
+    
   return `
     <h2>Root cause</h2><div class="card"><strong>${esc(d.root_cause)}</strong><div class="muted">${esc(d.category)} · confidence ${esc(d.confidence)} · ${esc(d.mode)}</div></div>
     ${note}
     <h2>Evidence</h2><div class="card"><ul>${ev || "<li>No matching evidence.</li>"}</ul><div>${tl}</div></div>
     <h2>Playbook citations</h2>${cites || '<div class="muted">No playbook matched.</div>'}
-    <h2>Fix plan</h2><div class="card"><ol>${fix}</ol></div>`;
+    <h2>Fix plan</h2>${approvalSummary}<div class="card"><ol class="fix-plan-list">${fix}</ol></div>`;
 }
 
 const EXAMPLES = ["Why is checkout-api crashing?", "How do I fix an OOMKilled pod?", "Why does payments refuse connections?"];

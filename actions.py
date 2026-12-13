@@ -1,7 +1,8 @@
-"""Approval stub for mutating fix steps. Nothing is ever executed here."""
+"""Approval and execution for mutating fix steps."""
 import json
 import os
 import secrets
+import subprocess
 import time
 from pathlib import Path
 
@@ -35,6 +36,41 @@ def request(incident_id, step_no):
     return data[aid]
 
 
+def execute_command(cmd, timeout=30):
+    """Execute a shell command and return result dict with output, error, and status."""
+    try:
+        result = subprocess.run(
+            cmd,
+            shell=True,
+            capture_output=True,
+            text=True,
+            timeout=timeout
+        )
+        return {
+            "success": result.returncode == 0,
+            "returncode": result.returncode,
+            "stdout": result.stdout.strip(),
+            "stderr": result.stderr.strip(),
+            "executed_at": time.strftime("%Y-%m-%d %H:%M:%S")
+        }
+    except subprocess.TimeoutExpired:
+        return {
+            "success": False,
+            "returncode": -1,
+            "stdout": "",
+            "stderr": f"Command timed out after {timeout} seconds",
+            "executed_at": time.strftime("%Y-%m-%d %H:%M:%S")
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "returncode": -1,
+            "stdout": "",
+            "stderr": str(e),
+            "executed_at": time.strftime("%Y-%m-%d %H:%M:%S")
+        }
+
+
 def decide(aid, approve):
     data = _load()
     if aid not in data:
@@ -42,10 +78,22 @@ def decide(aid, approve):
     a = data[aid]
     if a["status"] != "pending_approval":
         raise ValueError(f"already {a['status']}")
-    a["status"] = "approved_dry_run" if approve else "rejected"
+    
+    if approve:
+        # Execute the command
+        exec_result = execute_command(a["cmd"])
+        a["status"] = "executed" if exec_result["success"] else "failed"
+        a["execution"] = exec_result
+        a["note"] = (
+            f"✅ Command executed successfully (exit code {exec_result['returncode']})" 
+            if exec_result["success"] 
+            else f"❌ Command failed (exit code {exec_result['returncode']}): {exec_result['stderr']}"
+        )
+    else:
+        a["status"] = "rejected"
+        a["note"] = "❌ Rejected. Nothing was run."
+    
     a["decided"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    a["note"] = ("Approved as a dry run. AppOps Desk is read-only and did not run anything; "
-                 "run the command yourself if you agree.") if approve else "Rejected. Nothing was run."
     _save(data)
     return a
 

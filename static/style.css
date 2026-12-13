@@ -73,3 +73,226 @@ details summary { cursor: pointer; }
   .pods td { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border: 0; white-space: normal; text-align: right; overflow-wrap: anywhere; }
   .pods td::before { content: attr(data-label); color: var(--muted); text-align: left; }
 }
+
+/* Approval flow and execution result styles */
+.approval-summary {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 12px 0;
+}
+.approval-summary.all-readonly {
+  border-color: var(--ok);
+}
+.approval-summary strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+.approval-summary p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.fix-plan-list {
+  list-style: none;
+  padding-left: 0;
+  counter-reset: fix-step;
+}
+.fix-step {
+  counter-increment: fix-step;
+  margin: 16px 0;
+  padding: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  position: relative;
+}
+.fix-step.needs-approval {
+  border-left: 3px solid var(--warn);
+}
+.fix-step.read-only {
+  border-left: 3px solid var(--ok);
+}
+.fix-step::before {
+  content: counter(fix-step);
+  position: absolute;
+  left: -12px;
+  top: 16px;
+  width: 24px;
+  height: 24px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.fix-content {
+  margin-bottom: 12px;
+}
+.fix-text {
+  font-size: 15px;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.fix-cmd {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  overflow-x: auto;
+}
+.approval-box {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.approval-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.approval-step {
+  font-size: 13px;
+  color: var(--muted);
+}
+.approval-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.approval-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+.readonly-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+
+.action-card {
+  margin: 12px 0;
+  padding: 16px;
+  border-radius: 8px;
+}
+.action-card.action-pending {
+  border: 2px solid var(--warn);
+  background: rgba(240, 198, 116, 0.05);
+}
+.action-card.action-executed-success {
+  border: 2px solid var(--ok);
+  background: rgba(127, 214, 164, 0.05);
+}
+.action-card.action-executed-failed {
+  border: 2px solid var(--bad);
+  background: rgba(240, 138, 138, 0.05);
+}
+.action-card.action-rejected {
+  border: 2px solid var(--muted);
+  background: var(--surface-2);
+}
+.action-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.action-command {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  overflow-x: auto;
+}
+.action-decision {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.decision-note {
+  font-size: 13px;
+  color: var(--muted);
+  flex: 1;
+  min-width: 200px;
+}
+
+.execution-result {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.execution-result.ok {
+  border-left: 3px solid var(--ok);
+}
+.execution-result.bad {
+  border-left: 3px solid var(--bad);
+}
+.execution-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.execution-icon {
+  font-size: 18px;
+}
+.execution-output,
+.execution-error {
+  margin: 8px 0;
+}
+.execution-output strong,
+.execution-error strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 4px;
+  color: var(--muted);
+}
+.execution-output pre,
+.execution-error pre {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+  margin: 4px 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.execution-error pre {
+  border-color: var(--bad);
+}
+.execution-time {
+  font-size: 12px;
+  margin-top: 8px;
+}
+.action-note {
+  margin-top: 8px;
+  font-size: 14px;
+}
