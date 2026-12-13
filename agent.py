@@ -79,13 +79,13 @@ def classify(inc, calls):
             ))
             fix_steps.append(step(
                 "Recreate the Pod with the correct image tag", 
-                f"kubectl -n {ns} run {name} --image=<correct-image> --restart=Never", 
+                f"kubectl -n {ns} run {name} --image=\"<correct-image>\" --restart=Never", 
                 True
             ))
         else:
             fix_steps.append(step(
                 "Update the workload to use a valid image", 
-                f"kubectl -n {ns} patch {wl['kind'].lower()}/{name} --type=json -p='[{{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/image\",\"value\":\"<correct-image>\"}}]'", 
+                f"kubectl -n {ns} patch {wl['kind'].lower()}/{name} --type=json -p='[{{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/image\",\"value\":\"<correct-image-tag>\"}}]'", 
                 True
             ))
         
@@ -171,10 +171,26 @@ def classify(inc, calls):
                 f"kubectl -n {ns} rollout restart deploy/{name}", 
                 True
             ))
-        elif wl["kind"] == "Pod":
             fix_steps.append(step(
-                "Delete the Pod to restart it", 
+                "Watch restarts stop", 
+                f"kubectl -n {ns} get pods -w", 
+                False
+            ))
+        elif wl["kind"] == "Pod":
+            # Bare pod - no controller will recreate it!
+            fix_steps.append(step(
+                "Bare pod: fix the issue and recreate it", 
+                None, 
+                False
+            ))
+            fix_steps.append(step(
+                "Delete this pod (it won't be recreated automatically)", 
                 f"kubectl -n {ns} delete pod/{name}", 
+                True
+            ))
+            fix_steps.append(step(
+                "Recreate with corrected spec", 
+                f"kubectl -n {ns} run {name} --image=<image> --restart=Never # or kubectl apply -f <yaml>", 
                 True
             ))
         else:
@@ -183,13 +199,11 @@ def classify(inc, calls):
                 f"kubectl -n {ns} rollout restart {wl['kind'].lower()}/{name}", 
                 True
             ))
-        
-        # Step 3: Watch
-        fix_steps.append(step(
-            "Watch restarts stop", 
-            f"kubectl -n {ns} get pods -w", 
-            False
-        ))
+            fix_steps.append(step(
+                "Watch restarts stop", 
+                f"kubectl -n {ns} get pods -w", 
+                False
+            ))
         
         return "crashloop", f"{name} exits at startup: {err}", [
             ("list_pods", f"{len(pods)} pods CrashLoopBackOff, restarts {max(p['restarts'] for p in pods)}"),
