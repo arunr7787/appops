@@ -17,6 +17,7 @@ import guardrails
 import llm
 import obs
 import rag
+import realcluster
 import reports
 import tools
 
@@ -46,6 +47,39 @@ async def log_requests(request: Request, call_next):
 @app.get("/health")
 def health():
     return {"status": "ok", "app": "appops-desk", "llm": llm.enabled()}
+
+
+@app.post("/api/realcluster/start")
+def start_realcluster(context: str = "lab"):
+    """Start real-cluster detector background loop."""
+    realcluster.start_detector(context)
+    return {"status": "started", "context": context}
+
+
+@app.post("/api/realcluster/stop")
+def stop_realcluster():
+    """Stop real-cluster detector."""
+    realcluster.stop_detector()
+    return {"status": "stopped"}
+
+
+@app.get("/api/realcluster/status")
+def realcluster_status():
+    """Get detector status and cache info."""
+    return {
+        "running": realcluster._detector_running,
+        "cache_age": time.time() - realcluster._cache["ts"] if realcluster._cache["ts"] else None,
+        "incident_count": len(realcluster._cache["data"]["incidents"]) if realcluster._cache["data"] else 0
+    }
+
+
+@app.post("/api/realcluster/scan")
+def trigger_scan(context: str = "lab"):
+    """Trigger on-demand scan (for testing)."""
+    incidents = realcluster.detect_failures(context)
+    realcluster._cache["data"] = {"incidents": incidents, "ts": time.time()}
+    realcluster._save_cache(realcluster._cache["data"])
+    return {"incidents": len(incidents), "ids": [i["id"] for i in incidents]}
 
 
 @app.get("/api/search")
