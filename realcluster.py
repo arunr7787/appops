@@ -127,6 +127,50 @@ def detect_failures(context="lab"):
                             "endpoints": None
                         })
                 
+                # Also check last_state for crashloop detection
+                # (pod may oscillate between Error/terminated and CrashLoopBackOff/waiting)
+                if (cs.state.terminated and cs.state.terminated.reason == "Error" 
+                    and cs.last_state and cs.last_state.terminated 
+                    and cs.last_state.terminated.reason == "Error"
+                    and cs.restart_count >= 3):
+                    # Pod has restarted multiple times with Error, likely in crashloop
+                    incidents.append({
+                        "id": f"real-crash-{pod_name[:20]}",
+                        "title": f"{pod_name} CrashLoopBackOff",
+                        "namespace": ns,
+                        "severity": "high",
+                        "description": f"Pod {pod_name} is in CrashLoopBackOff with {cs.restart_count} restarts",
+                        "workload": {
+                            "kind": "Pod",
+                            "name": pod_name,
+                            "replicas": 1,
+                            "ready": 0,
+                            "image": cs.image,
+                            "env_from": None,
+                            "last_rollout": "unknown"
+                        },
+                        "pods": [{
+                            "name": pod_name,
+                            "phase": pod.status.phase,
+                            "ready": cs.ready,
+                            "restarts": cs.restart_count,
+                            "reason": "CrashLoopBackOff",
+                            "node": pod.spec.node_name
+                        }],
+                        "events": [
+                            {
+                                "type": e.type,
+                                "reason": e.reason,
+                                "message": e.message,
+                                "timestamp": e.last_timestamp.isoformat() if e.last_timestamp else None
+                            }
+                            for e in events if pod_name in (e.involved_object.name or "")
+                        ][:5],
+                        "logs": {},  # Fetch logs on demand
+                        "pvc": None,
+                        "endpoints": None
+                    })
+                
                 # OOMKilled
                 if cs.state.terminated and cs.state.terminated.reason == "OOMKilled":
                     incidents.append({

@@ -49,12 +49,48 @@ def classify(inc, calls):
     ns = inc["namespace"]
 
     if re.search(r"ErrImagePull|ImagePullBackOff|Failed to pull image", events):
-        msg = next(e for e in t["get_events"] if "pull image" in e)
+        # Find the most relevant pull-related event
+        msg = next((e for e in t["get_events"] if re.search(r"pull image|ImagePullBackOff|ErrImagePull", e, re.IGNORECASE)), 
+                   "Image pull failed")
+        
+        # Build fix steps based on workload kind
+        fix_steps = [
+            step("Confirm the tag in the registry or CI release", 
+                 f"kubectl -n {ns} describe pod {name} | grep -A5 'Image:'", 
+                 False)
+        ]
+        
+        if wl["kind"] == "Deployment":
+            fix_steps.append(step(
+                "Point the Deployment at an existing tag", 
+                f"kubectl -n {ns} set image deploy/{name} {name}=<existing-tag>", 
+                True
+            ))
+            fix_steps.append(step(
+                "Watch the rollout", 
+                f"kubectl -n {ns} rollout status deploy/{name}", 
+                False
+            ))
+        elif wl["kind"] == "Pod":
+            fix_steps.append(step(
+                "Delete the Pod (cannot change image on a bare Pod)", 
+                f"kubectl -n {ns} delete pod/{name}", 
+                True
+            ))
+            fix_steps.append(step(
+                "Recreate the Pod with the correct image tag", 
+                f"kubectl -n {ns} run {name} --image=<correct-image> --restart=Never", 
+                True
+            ))
+        else:
+            fix_steps.append(step(
+                "Update the workload to use a valid image", 
+                f"kubectl -n {ns} patch {wl['kind'].lower()}/{name} --type=json -p='[{{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/image\",\"value\":\"<correct-image>\"}}]'", 
+                True
+            ))
+        
         return "imagepull", f"The image tag in {name} does not exist in the registry ({wl['image']}).", [
-            ("get_events", msg), ("list_pods", f"{len(pods)} pods in ImagePullBackOff, 0 containers started")], [
-            step("Confirm the tag in the registry or CI release", None),
-            step("Point the Deployment at an existing tag", f"kubectl -n {ns} set image deploy/{name} {name}=<existing-tag>", True),
-            step("Watch the rollout", f"kubectl -n {ns} rollout status deploy/{name}")]
+            ("get_events", msg), ("list_pods", f"{len(pods)} pods in ImagePullBackOff, 0 containers started")], fix_steps
 
     if "OOMKilled" in events or any(p["reason"] == "OOMKilled" for p in pods):
         restarts = sum(p["restarts"] for p in pods)
@@ -110,12 +146,54 @@ def classify(inc, calls):
         lines = logs_result.get("lines", [])
         err = next((l for l in lines if l.startswith(("ERROR", "FATAL"))), "see previous logs")
         log_summary = " / ".join(lines[-2:]) if lines else logs_result.get("note", "no logs")
+        
+        # Build fix plan steps based on workload kind and env_from availability
+        fix_steps = []
+        
+        # Step 1: ConfigMap fix if env_from exists
+        if wl["env_from"]:
+            fix_steps.append(step(
+                "Add the missing key to the referenced ConfigMap", 
+                f"kubectl -n {ns} edit {wl['env_from']}", 
+                True
+            ))
+        else:
+            fix_steps.append(step(
+                "Check the container logs for the startup error", 
+                f"kubectl -n {ns} logs {name} --previous", 
+                False
+            ))
+        
+        # Step 2: Restart/rollout
+        if wl["kind"] == "Deployment":
+            fix_steps.append(step(
+                "Roll the Deployment so pods reload config", 
+                f"kubectl -n {ns} rollout restart deploy/{name}", 
+                True
+            ))
+        elif wl["kind"] == "Pod":
+            fix_steps.append(step(
+                "Delete the Pod to restart it", 
+                f"kubectl -n {ns} delete pod/{name}", 
+                True
+            ))
+        else:
+            fix_steps.append(step(
+                "Restart the workload", 
+                f"kubectl -n {ns} rollout restart {wl['kind'].lower()}/{name}", 
+                True
+            ))
+        
+        # Step 3: Watch
+        fix_steps.append(step(
+            "Watch restarts stop", 
+            f"kubectl -n {ns} get pods -w", 
+            False
+        ))
+        
         return "crashloop", f"{name} exits at startup: {err}", [
             ("list_pods", f"{len(pods)} pods CrashLoopBackOff, restarts {max(p['restarts'] for p in pods)}"),
-            ("get_logs", log_summary)], [
-            step("Add the missing key to the referenced ConfigMap", f"kubectl -n {ns} edit {wl['env_from']}", True),
-            step("Roll the Deployment so pods reload config", f"kubectl -n {ns} rollout restart deploy/{name}", True),
-            step("Watch restarts stop", f"kubectl -n {ns} get pods -w")]
+            ("get_logs", log_summary)], fix_steps
 
     return None
 

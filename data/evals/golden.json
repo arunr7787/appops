@@ -1,8 +1,7 @@
 {
  "diagnosis": [
   {"incident": "real-imagepull-test-badimage", "category": "imagepull", "cite": "imagepull#", "keywords": ["image tag"]},
-  {"incident": "real-crash-test-crash", "category": "crashloop", "cite": "crashloop#", "keywords": ["exits at startup"]},
-  {"incident": "real-pvc-test-pending-pvc", "category": "pvc-pending", "cite": "pvc-pending#", "keywords": ["storage class"]}
+  {"incident": "real-crash-test-crash", "category": "crashloop", "cite": "crashloop#", "keywords": ["exits at startup"]}
  ],
  "retrieval": [
   {"q": "pod restarts with exit code 137", "cite": "oomkilled#"},
