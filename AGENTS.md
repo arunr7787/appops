@@ -53,7 +53,15 @@ kubectl run test-oom --image=polinux/stress --restart=Never --stress --memory 50
 - **rag.py**: Retrieval-augmented generation for incident search
 - **realcluster.py**: Live cluster polling, background detector thread, cache management
 - **evals.py**: Golden tests vs baseline.json, regression gate
+- **actions.py**: Fix plan execution (approve → run commands via subprocess, show results)
 - **app.py**: FastAPI routes, middleware, static files, startup detector hook
+
+## Action approval flow
+- Fix plans contain steps with `mutating: true/false` and optional `cmd` field
+- Mutating steps require approval; read-only steps execute automatically
+- POST `/api/actions/{aid}/approve` executes the command and stores execution result
+- Execution result includes: `success`, `stdout`, `stderr`, `exit_code`, `executed_at`
+- Frontend shows execution output with success (green) or failure (red) styling
 
 ## Git
 - **Remote**: github.com:arunr7787/appops.git
@@ -65,3 +73,5 @@ kubectl run test-oom --image=polinux/stress --restart=Never --stress --memory 50
 - All tests must pass before commit; evals.py score must be ≥0.9
 - Real incidents currently have empty `logs: {}` (on-demand log fetch not yet implemented)
 - Detector runs automatically on app startup if "lab" context exists
+- Action execution runs commands via `subprocess.run()` with 30s timeout
+- Executed commands are marked as "executed" (success) or "failed" (error) with full output capture
