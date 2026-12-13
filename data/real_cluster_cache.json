@@ -1,78 +1,17 @@
 {
   "incidents": [
     {
-      "id": "real-imagepull-test-badimage",
-      "title": "test-badimage ImagePullBackOff",
-      "namespace": "default",
-      "severity": "high",
-      "description": "Pod test-badimage cannot pull image nonexistent/image:latest",
-      "workload": {
-        "kind": "Pod",
-        "name": "test-badimage",
-        "replicas": 1,
-        "ready": 0,
-        "image": "nonexistent/image:latest",
-        "env_from": null,
-        "last_rollout": "unknown"
-      },
-      "pods": [
-        {
-          "name": "test-badimage",
-          "phase": "Pending",
-          "ready": false,
-          "restarts": 0,
-          "reason": "ImagePullBackOff",
-          "node": "lab"
-        }
-      ],
-      "events": [
-        {
-          "type": "Warning",
-          "reason": "Failed",
-          "message": "Error: ImagePullBackOff",
-          "timestamp": "2026-12-13T16:50:54+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "Failed",
-          "message": "Failed to pull image \"nonexistent/image:latest\": failed to pull and unpack image \"docker.io/nonexistent/image:latest\": failed to resolve reference \"docker.io/nonexistent/image:latest\": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed",
-          "timestamp": "2026-12-13T16:56:31+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "Failed",
-          "message": "Error: ErrImagePull",
-          "timestamp": "2026-12-13T16:56:31+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "Failed",
-          "message": "Error: ImagePullBackOff",
-          "timestamp": "2026-12-13T16:57:46+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "Failed",
-          "message": "Failed to pull image \"nonexistent/image:latest\": failed to pull and unpack image \"docker.io/nonexistent/image:latest\": failed to resolve reference \"docker.io/nonexistent/image:latest\": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed",
-          "timestamp": "2026-12-13T17:11:42+00:00"
-        }
-      ],
-      "logs": {},
-      "pvc": null,
-      "endpoints": null
-    },
-    {
       "id": "real-crash-test-crash",
       "title": "test-crash CrashLoopBackOff",
       "namespace": "default",
       "severity": "high",
-      "description": "Pod test-crash is in CrashLoopBackOff with 10 restarts",
+      "description": "Pod test-crash is in CrashLoopBackOff with 3 restarts",
       "workload": {
         "kind": "Pod",
         "name": "test-crash",
         "replicas": 1,
         "ready": 0,
-        "image": "docker.io/library/busybox:1.36",
+        "image": "docker.io/library/busybox:latest",
         "env_from": null,
         "last_rollout": "unknown"
       },
@@ -81,7 +20,7 @@
           "name": "test-crash",
           "phase": "Running",
           "ready": false,
-          "restarts": 10,
+          "restarts": 3,
           "reason": "CrashLoopBackOff",
           "node": "lab"
         }
@@ -90,14 +29,32 @@
         {
           "type": "Warning",
           "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(459bdec3-32ad-4291-92cb-c86c4ecb962b)",
-          "timestamp": "2026-12-13T17:10:19+00:00"
+          "message": "Back-off restarting failed container test-crash in pod test-crash_default(496aa64c-7ad9-4f65-95f9-47979b38ab3a)",
+          "timestamp": "2026-12-13T17:44:36+00:00"
         },
         {
           "type": "Warning",
           "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(496aa64c-7ad9-4f65-95f9-47979b38ab3a)",
-          "timestamp": "2026-12-13T17:43:19+00:00"
+          "message": "Back-off restarting failed container test-crash in pod test-crash_default(d235d088-54c0-49fa-94cd-9d11a9b678e4)",
+          "timestamp": "2026-12-13T17:49:37+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "BackOff",
+          "message": "Back-off restarting failed container test-crash in pod test-crash_default(18228b39-2dea-4d26-8856-9cea2fc78e24)",
+          "timestamp": "2026-12-13T17:56:37+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "BackOff",
+          "message": "Back-off restarting failed container test-crash in pod test-crash_default(d323d413-1848-4d14-9d6d-107a1ea3fe0f)",
+          "timestamp": "2026-12-13T17:59:42+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "BackOff",
+          "message": "Back-off restarting failed container test-crash in pod test-crash_default(af97f7b8-8f5d-4c16-b4a3-1d30b86f8159)",
+          "timestamp": "2026-12-13T18:08:10+00:00"
         }
       ],
       "logs": {},
@@ -105,5 +62,5 @@
       "endpoints": null
     }
   ],
-  "ts": 1797183846.057215
+  "ts": 1797185547.7179441
 }

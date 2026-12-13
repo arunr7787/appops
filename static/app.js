@@ -265,32 +265,30 @@ async function refreshAfterAction(id, completedStep) {
   // Small delay to let the cluster state settle after pod deletion
   await new Promise(resolve => setTimeout(resolve, 500));
   
-  // Try to reload the incident, fall back to cached diagnosis if gone
-  try {
-    await api("/api/incidents/" + id);  // Just check if it still exists
-    // Incident still exists, just re-render the diagnosis
-    const d = await api("/api/incidents/" + id + "/diagnosis");
-    const diagDiv = $("#diag");
-    if (diagDiv) {
-      diagDiv.innerHTML = renderDiagnosisContent(d) + thumbs(newThumbs("diagnosis", id)) + 
-        '<button class="ghost" id="rep">Create shareable report</button> <span id="replink"></span>';
-      $("#rep").onclick = () => makeReport(id);
-      $("#thumbs-diag").innerHTML = thumbs(newThumbs("diagnosis", id));
-      diagDiv.querySelectorAll(".ask").forEach((b) => (b.onclick = () => requestAction(id, +b.dataset.step)));
-    }
-  } catch (e) {
-    // Incident gone, show cached diagnosis with banner
-    try {
-      const d = await api("/api/incidents/" + id + "/diagnosis");
-      const diagDiv = $("#diag");
-      if (diagDiv) {
-        diagDiv.innerHTML = renderDiagnosis(d, true) + thumbs(newThumbs("diagnosis", id)) + 
-          '<button class="ghost" id="rep">Create shareable report</button> <span id="replink"></span>';
-        $("#rep").onclick = () => makeReport(id);
-        diagDiv.querySelectorAll(".ask").forEach((b) => (b.onclick = () => requestAction(id, +b.dataset.step)));
+  // Get the diagnosis to check what steps remain
+  const d = await api("/api/incidents/" + id + "/diagnosis");
+  const nextStep = completedStep + 1;
+  
+  // Mark the completed step as done
+  const completedItem = document.querySelector(`.fix-step[data-step="${completedStep}"]`);
+  if (completedItem) {
+    completedItem.classList.add("step-completed");
+  }
+  
+  // Highlight the next step if it needs approval
+  if (nextStep < d.fix_plan.length) {
+    const nextStepData = d.fix_plan[nextStep];
+    const nextItem = document.querySelector(`.fix-step[data-step="${nextStep}"]`);
+    if (nextItem) {
+      if (nextStepData.mutating) {
+        // This step needs approval - highlight it
+        nextItem.classList.add("step-next");
+        // Scroll it into view
+        nextItem.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } else {
+        // Read-only step, mark it as ready
+        nextItem.classList.add("step-ready");
       }
-    } catch (e2) {
-      // No cache either, nothing to refresh
     }
   }
 }
