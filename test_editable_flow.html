@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Test Editable Command Flow</title>
+  <style>
+    body { font-family: monospace; padding: 20px; }
+    .card { border: 1px solid #ccc; padding: 15px; margin: 10px 0; }
+    .edit-cmd { width: 100%; padding: 8px; font-family: monospace; }
+    button { padding: 8px 16px; margin-right: 8px; cursor: pointer; }
+    .primary { background: #007bff; color: white; border: none; }
+    .success { color: green; }
+    .error { color: red; }
+    #log { background: #f5f5f5; padding: 10px; margin-top: 20px; max-height: 300px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <h1>Test Editable Command Flow</h1>
+  <div id="status">Loading...</div>
+  <div id="test-area"></div>
+  <div id="log"></div>
+
+  <script>
+    const baseUrl = window.location.origin.includes('127.0.0.1:8810') || window.location.origin.includes('localhost:8810') 
+      ? window.location.origin 
+      : 'http://127.0.0.1:8810';
+
+    function log(msg) {
+      const div = document.getElementById('log');
+      div.innerHTML += `<div>${new Date().toLocaleTimeString()}: ${msg}</div>`;
+      div.scrollTop = div.scrollHeight;
+    }
+
+    async function api(path, opts) {
+      const r = await fetch(baseUrl + path, opts);
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+      return r.json();
+    }
+
+    async function test() {
+      const status = document.getElementById('status');
+      const area = document.getElementById('test-area');
+      
+      try {
+        // Get test-badimage diagnosis
+        log('Fetching diagnosis for real-imagepull-test-badimage...');
+        await api('/api/incidents/real-imagepull-test-badimage/diagnose', { method: 'POST' });
+        const diag = await api('/api/incidents/real-imagepull-test-badimage/diagnosis');
+        
+        status.innerHTML = `<span class="success">✓ Diagnosis loaded. ${diag.fix_plan.length} steps.</span>`;
+        
+        // Request action for step 2 (editable recreate)
+        log('Requesting action for step 2...');
+        const action = await api('/api/incidents/real-imagepull-test-badimage/actions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ step: 2 })
+        });
+        
+        log(`Action ${action.id} created. Has placeholder: ${action.cmd.includes('<correct-image>')}`);
+        
+        // Render with editable input
+        area.innerHTML = `
+          <div class="card">
+            <h3>Step 2: Recreate with corrected image</h3>
+            <p>Edit the command below and click Approve:</p>
+            <input type="text" class="edit-cmd" id="cmdInput" value="${action.cmd}" />
+            <p style="margin-top: 10px;">
+              <button class="primary" id="approveBtn">✓ Approve & Run</button>
+              <button id="rejectBtn">✗ Reject</button>
+            </p>
+            <div id="result"></div>
+          </div>
+        `;
+        
+        // Wire up approve button
+        document.getElementById('approveBtn').onclick = async () => {
+          const cmdInput = document.getElementById('cmdInput');
+          const cmd = cmdInput.value;
+          const result = document.getElementById('result');
+          
+          log(`Approving with cmd: ${cmd}`);
+          result.innerHTML = '<em>Executing...</em>';
+          
+          try {
+            const updated = await api(`/api/actions/${action.id}/approve`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ cmd })
+            });
+            
+            log(`Result status: ${updated.status}`);
+            if (updated.execution?.success) {
+              result.innerHTML = `<span class="success">✓ Success<br/><pre>${updated.execution.stdout}</pre></span>`;
+            } else {
+              result.innerHTML = `<span class="error">✗ Failed<br/><pre>${updated.execution?.stderr || 'No output'}</pre></span>`;
+            }
+          } catch (e) {
+            log(`Error: ${e.message}`);
+            result.innerHTML = `<span class="error">✗ Error: ${e.message}</span>`;
+          }
+        };
+        
+        document.getElementById('rejectBtn').onclick = async () => {
+          log('Rejecting...');
+          const updated = await api(`/api/actions/${action.id}/reject`, { method: 'POST' });
+          document.getElementById('result').innerHTML = `<span class="error">Rejected</span>`;
+        };
+        
+      } catch (e) {
+        status.innerHTML = `<span class="error">✗ Error: ${e.message}</span>`;
+        log(`Error: ${e.message}`);
+      }
+    }
+    
+    test();
+  </script>
+</body>
+</html>
