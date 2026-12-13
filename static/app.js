@@ -170,11 +170,12 @@ function renderDiagnosis(d) {
   const ev = d.evidence.map((e) => `<li><span class="tag">${esc(e.tool)}</span> ${esc(e.finding)}</li>`).join("");
   const cites = d.citations.map((c) => `<details class="card"><summary><span class="tag">${esc(c.cite)}</span> ${esc(c.title)}</summary><pre>${esc(c.text)}</pre></details>`).join("");
   
-  // Build fix plan with clearer approval flow
+  // Build fix plan with sequential workflow
   const mutatingSteps = d.fix_plan.filter(s => s.mutating);
   const readOnlySteps = d.fix_plan.filter(s => !s.mutating);
   
   const fix = d.fix_plan.map((s, i) => {
+    const isLast = i === d.fix_plan.length - 1;
     let approvalUI = "";
     if (s.mutating) {
       approvalUI = `
@@ -187,16 +188,16 @@ function renderDiagnosis(d) {
             <button class="primary ask" data-step="${i}" title="Request approval to execute this command">
               ✓ Request approval
             </button>
-            <span class="approval-note">You'll be able to review and approve/reject before execution</span>
+            <span class="approval-note">${isLast ? 'This is the final step' : 'After approval, execute the next step'}</span>
           </div>
           <div class="act" id="act${i}"></div>
         </div>`;
     } else {
-      approvalUI = `<div class="readonly-note"><span class="tag">ℹ️ Read-only</span> No approval needed</div>`;
+      approvalUI = `<div class="readonly-note"><span class="tag">ℹ️ Read-only</span> No approval needed · runs automatically after previous step</div>`;
     }
     
     return `
-      <li class="fix-step ${s.mutating ? 'needs-approval' : 'read-only'}">
+      <li class="fix-step ${s.mutating ? 'needs-approval' : 'read-only'}" data-step="${i}">
         <div class="fix-content">
           <div class="fix-text">${esc(s.text)}</div>
           ${s.cmd ? `<pre class="fix-cmd">${esc(s.cmd)}</pre>` : ""}
@@ -207,8 +208,8 @@ function renderDiagnosis(d) {
   
   const approvalSummary = mutatingSteps.length > 0 
     ? `<div class="approval-summary">
-        <strong>${mutatingSteps.length} of ${d.fix_plan.length} steps require approval</strong>
-        <p class="muted">Read-only steps execute immediately. Steps that modify the cluster need your approval.</p>
+        <strong>Execute steps sequentially: ${mutatingSteps.length} of ${d.fix_plan.length} steps need approval</strong>
+        <p class="muted">Complete each step in order. Approving a mutating step runs it immediately, then proceed to the next step.</p>
       </div>`
     : `<div class="approval-summary all-readonly">
         <strong>All steps are read-only</strong>

@@ -42,7 +42,7 @@
           "type": "Warning",
           "reason": "Failed",
           "message": "Error: ImagePullBackOff",
-          "timestamp": "2026-12-13T13:29:05+00:00"
+          "timestamp": "2026-12-13T13:49:11+00:00"
         }
       ],
       "logs": {},
@@ -54,7 +54,7 @@
       "title": "test-crash CrashLoopBackOff",
       "namespace": "appops-test",
       "severity": "high",
-      "description": "Pod test-crash is in CrashLoopBackOff with 8 restarts",
+      "description": "Pod test-crash is in CrashLoopBackOff with 12 restarts",
       "workload": {
         "kind": "Pod",
         "name": "test-crash",
@@ -69,7 +69,7 @@
           "name": "test-crash",
           "phase": "Running",
           "ready": false,
-          "restarts": 8,
+          "restarts": 12,
           "reason": "CrashLoopBackOff",
           "node": "lab"
         }
@@ -79,7 +79,7 @@
           "type": "Warning",
           "reason": "BackOff",
           "message": "Back-off restarting failed container test in pod test-crash_appops-test(869862ee-f795-4bc7-9568-5e793fc27a1a)",
-          "timestamp": "2026-12-13T13:31:08+00:00"
+          "timestamp": "2026-12-13T13:46:45+00:00"
         }
       ],
       "logs": {},
@@ -107,7 +107,7 @@
           "type": "Warning",
           "reason": "ProvisioningFailed",
           "message": "storageclass.storage.k8s.io \"nonexistent-storage-class\" not found",
-          "timestamp": "2026-12-13T13:28:28+00:00"
+          "timestamp": "2026-12-13T13:48:28+00:00"
         }
       ],
       "logs": {},
@@ -123,5 +123,5 @@
       "endpoints": null
     }
   ],
-  "ts": 1797168669.365365
+  "ts": 1797169943.776861
 }

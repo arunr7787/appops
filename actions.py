@@ -38,13 +38,24 @@ def request(incident_id, step_no):
 
 def execute_command(cmd, timeout=30):
     """Execute a shell command and return result dict with output, error, and status."""
+    # Ensure PATH includes common locations (Homebrew, user bin, etc.)
+    env = os.environ.copy()
+    additional_paths = [
+        "/opt/homebrew/bin",  # Homebrew on Apple Silicon
+        "/usr/local/bin",     # Homebrew on Intel
+        os.path.expanduser("~/.local/bin"),
+    ]
+    current_path = env.get("PATH", "")
+    env["PATH"] = current_path + ":" + ":".join(p for p in additional_paths if p not in current_path)
+    
     try:
         result = subprocess.run(
             cmd,
             shell=True,
             capture_output=True,
             text=True,
-            timeout=timeout
+            timeout=timeout,
+            env=env
         )
         return {
             "success": result.returncode == 0,
