@@ -29,7 +29,12 @@ def list_pods(i, **_):
 
 
 def get_events(i, **_):
-    return i["events"]
+    """Return events as list of strings for agent classification."""
+    events = i["events"]
+    # Normalize: convert dicts to "reason: message" strings
+    if events and isinstance(events[0], dict):
+        return [f"{e.get('reason', '')}: {e.get('message', '')}" for e in events]
+    return events
 
 
 def get_logs(i, pod=None, **_):

@@ -1,4 +1,127 @@
 {
-  "incidents": [],
-  "ts": 1797167106.691215
+  "incidents": [
+    {
+      "id": "real-imagepull-test-badimage",
+      "title": "test-badimage ImagePullBackOff",
+      "namespace": "appops-test",
+      "severity": "high",
+      "description": "Pod test-badimage cannot pull image nonexistent/image:latest",
+      "workload": {
+        "kind": "Pod",
+        "name": "test-badimage",
+        "replicas": 1,
+        "ready": 0,
+        "image": "nonexistent/image:latest",
+        "env_from": null,
+        "last_rollout": "unknown"
+      },
+      "pods": [
+        {
+          "name": "test-badimage",
+          "phase": "Pending",
+          "ready": false,
+          "restarts": 0,
+          "reason": "ImagePullBackOff",
+          "node": "lab"
+        }
+      ],
+      "events": [
+        {
+          "type": "Warning",
+          "reason": "Failed",
+          "message": "Failed to pull image \"nonexistent/image:latest\": failed to pull and unpack image \"docker.io/nonexistent/image:latest\": failed to resolve reference \"docker.io/nonexistent/image:latest\": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed",
+          "timestamp": "2026-12-13T13:12:12+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "Failed",
+          "message": "Error: ErrImagePull",
+          "timestamp": "2026-12-13T13:12:12+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "Failed",
+          "message": "Error: ImagePullBackOff",
+          "timestamp": "2026-12-13T13:19:06+00:00"
+        }
+      ],
+      "logs": {},
+      "pvc": null,
+      "endpoints": null
+    },
+    {
+      "id": "real-crash-test-crash",
+      "title": "test-crash CrashLoopBackOff",
+      "namespace": "appops-test",
+      "severity": "high",
+      "description": "Pod test-crash is in CrashLoopBackOff with 6 restarts",
+      "workload": {
+        "kind": "Pod",
+        "name": "test-crash",
+        "replicas": 1,
+        "ready": 0,
+        "image": "docker.io/library/busybox:latest",
+        "env_from": null,
+        "last_rollout": "unknown"
+      },
+      "pods": [
+        {
+          "name": "test-crash",
+          "phase": "Running",
+          "ready": false,
+          "restarts": 6,
+          "reason": "CrashLoopBackOff",
+          "node": "lab"
+        }
+      ],
+      "events": [
+        {
+          "type": "Warning",
+          "reason": "BackOff",
+          "message": "Back-off restarting failed container test in pod test-crash_appops-test(869862ee-f795-4bc7-9568-5e793fc27a1a)",
+          "timestamp": "2026-12-13T13:20:27+00:00"
+        }
+      ],
+      "logs": {},
+      "pvc": null,
+      "endpoints": null
+    },
+    {
+      "id": "real-pvc-test-pending-pvc",
+      "title": "PVC test-pending-pvc Pending",
+      "namespace": "appops-test",
+      "severity": "medium",
+      "description": "PVC test-pending-pvc is Pending and not bound",
+      "workload": {
+        "kind": "PersistentVolumeClaim",
+        "name": "test-pending-pvc",
+        "replicas": 1,
+        "ready": 0,
+        "image": null,
+        "env_from": null,
+        "last_rollout": "unknown"
+      },
+      "pods": [],
+      "events": [
+        {
+          "type": "Warning",
+          "reason": "ProvisioningFailed",
+          "message": "storageclass.storage.k8s.io \"nonexistent-storage-class\" not found",
+          "timestamp": "2026-12-13T13:18:28+00:00"
+        }
+      ],
+      "logs": {},
+      "pvc": [
+        {
+          "name": "test-pending-pvc",
+          "status": "Pending",
+          "capacity": "1Gi",
+          "storage_class": "nonexistent-storage-class",
+          "available_classes": []
+        }
+      ],
+      "endpoints": null
+    }
+  ],
+  "ts": 1797168087.698505
 }

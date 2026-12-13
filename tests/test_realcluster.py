@@ -53,34 +53,49 @@ def test_detector_start_stop():
 
 
 def test_tools_integration():
-    """Test that tools.py correctly merges synthetic and real."""
+    """Test that tools.py works in real-only mode."""
     import time
     # Set real incidents to empty
     ts = time.time()
     realcluster._cache["ts"] = ts
     realcluster._cache["data"] = {"incidents": [], "ts": ts}
     
-    # Should still get synthetic incidents
+    # Should get no incidents (real-only mode)
     incidents = tools.list_incidents()
-    assert len(incidents) > 0
-    assert any(i["id"] == "inc-101" for i in incidents)
+    assert len(incidents) == 0, f"Expected 0 incidents with empty cache, got {len(incidents)}"
     
-    # Add a fake real incident
+    # Add fake real incidents
     realcluster._cache["data"] = {
-        "incidents": [{
-            "id": "real-test-123",
-            "title": "Test pod crash",
-            "namespace": "test",
-            "severity": "high",
-            "description": "Test description"
-        }],
+        "incidents": [
+            {
+                "id": "real-crash-test",
+                "title": "test CrashLoopBackOff",
+                "namespace": "test",
+                "severity": "high",
+                "description": "test crashes",
+                "status": "active",
+                "pod": "test-pod",
+                "events": [{"reason": "BackOff", "message": "test"}]
+            },
+            {
+                "id": "real-imagepull-test",
+                "title": "test ImagePullBackOff",
+                "namespace": "test",
+                "severity": "high",
+                "description": "image not found",
+                "status": "active",
+                "pod": "test-pod",
+                "events": [{"reason": "Failed", "message": "test"}]
+            }
+        ],
         "ts": ts
     }
     
-    # Should get both
+    # Should get both real incidents
     incidents = tools.list_incidents()
-    assert any(i["id"] == "inc-101" for i in incidents)
-    assert any(i["id"] == "real-test-123" for i in incidents)
+    assert len(incidents) == 2, f"Expected 2 incidents, got {len(incidents)}"
+    assert any(i["id"] == "real-crash-test" for i in incidents)
+    assert any(i["id"] == "real-imagepull-test" for i in incidents)
 
 
 if __name__ == "__main__":

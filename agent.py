@@ -77,11 +77,14 @@ def classify(inc, calls):
     pvcs = t.get("get_pvc")
     if isinstance(pvcs, list) and any(p["status"] == "Pending" for p in pvcs):
         p = next(p for p in pvcs if p["status"] == "Pending")
-        return "pvc-pending", f"{p['name']} is Pending because storage class '{p['storage_class']}' does not exist (available: {', '.join(p['available_classes'])}).", [
+        available = p.get("available_classes", [])
+        available_str = ", ".join(available) if available else "none available"
+        class_hint = p['available_classes'][0] if available else "an existing class"
+        return "pvc-pending", f"{p['name']} is Pending because storage class '{p['storage_class']}' does not exist (available: {available_str}).", [
             ("get_pvc", f"{p['name']} Pending, class {p['storage_class']}"),
-            ("get_events", next(e for e in t["get_events"] if "not found" in e))], [
+            ("get_events", next((e for e in t["get_events"] if "not found" in e), "storage class not found"))], [
             step("Recreate the claim with an available class", f"kubectl -n {ns} delete pvc {p['name']}", True),
-            step(f"Set storageClassName to {p['available_classes'][0]} in the manifest and apply", f"kubectl -n {ns} apply -f {p['name']}.yaml", True),
+            step(f"Set storageClassName to {class_hint} in the manifest and apply", f"kubectl -n {ns} apply -f {p['name']}.yaml", True),
             step("Confirm the claim becomes Bound", f"kubectl -n {ns} get pvc {p['name']}")]
 
     ep = t.get("get_endpoints")
@@ -103,10 +106,13 @@ def classify(inc, calls):
             step("Confirm pods turn Ready", f"kubectl -n {ns} get pods -l app={name}")]
 
     if "CrashLoopBackOff" in events or any(p["reason"] == "CrashLoopBackOff" for p in pods):
-        err = next((l for l in t["get_logs"].get("lines", []) if l.startswith(("ERROR", "FATAL"))), "see previous logs")
+        logs_result = t["get_logs"]
+        lines = logs_result.get("lines", [])
+        err = next((l for l in lines if l.startswith(("ERROR", "FATAL"))), "see previous logs")
+        log_summary = " / ".join(lines[-2:]) if lines else logs_result.get("note", "no logs")
         return "crashloop", f"{name} exits at startup: {err}", [
             ("list_pods", f"{len(pods)} pods CrashLoopBackOff, restarts {max(p['restarts'] for p in pods)}"),
-            ("get_logs", " / ".join(t["get_logs"]["lines"][-2:]))], [
+            ("get_logs", log_summary)], [
             step("Add the missing key to the referenced ConfigMap", f"kubectl -n {ns} edit {wl['env_from']}", True),
             step("Roll the Deployment so pods reload config", f"kubectl -n {ns} rollout restart deploy/{name}", True),
             step("Watch restarts stop", f"kubectl -n {ns} get pods -w")]

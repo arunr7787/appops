@@ -28,6 +28,16 @@ app = FastAPI(title="AppOps Desk")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
+@app.on_event("startup")
+def startup_event():
+    """Start real-cluster detector on app startup."""
+    try:
+        realcluster.start_detector("lab")
+        print("Real-cluster detector started")
+    except Exception as e:
+        print(f"Failed to start real-cluster detector: {e}")
+
+
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     if not request.url.path.startswith("/api/"):

@@ -25,9 +25,11 @@ Kubernetes incident desk with synthetic + real-cluster monitoring, RAG, and agen
 
 ## Current state
 - **LLM**: Disabled (no OPENAI_API_KEY), deterministic diagnosis via agent.py rules
-- **Synthetic incidents**: 8 (inc-101 to inc-108) in data/cluster.json
-- **Real incidents**: 0 (lab cluster has only kube-system workloads running)
-- **Eval score**: 1.0 (19/19 passing: 7 diagnosis, 7 retrieval, 5 guardrails)
+- **Synthetic incidents**: Removed (data/cluster.json now empty)
+- **Real incidents**: 3 detected (real-crash-test-crash, real-imagepull-test-badimage, real-pvc-test-pending-pvc)
+- **Lab cluster**: Apple container Kubernetes v1.35.5 with test workloads in appops-test namespace
+- **Eval score**: 1.0 (15/15 passing: 3 diagnosis, 7 retrieval, 5 guardrails)
+- **Detector**: Runs automatically on startup via @app.on_event, polls every 30s
 
 ## Testing with broken workloads
 To test real-cluster detection, deploy a workload that fails:
@@ -46,12 +48,12 @@ kubectl run test-oom --image=polinux/stress --restart=Never --stress --memory 50
 ```
 
 ## Architecture
-- **tools.py**: Incident data accessors, merges real + synthetic via realcluster.py
+- **tools.py**: Incident data accessors (real-only now, no synthetic merge)
 - **agent.py**: Deterministic diagnosis (gather → classify → diagnose), no LLM required
 - **rag.py**: Retrieval-augmented generation for incident search
 - **realcluster.py**: Live cluster polling, background detector thread, cache management
 - **evals.py**: Golden tests vs baseline.json, regression gate
-- **app.py**: FastAPI routes, middleware, static files
+- **app.py**: FastAPI routes, middleware, static files, startup detector hook
 
 ## Git
 - **Remote**: github.com:arunr7787/appops.git

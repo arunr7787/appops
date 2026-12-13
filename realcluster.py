@@ -207,6 +207,13 @@ def detect_failures(context="lab"):
         
         # Check PVCs
         pvcs = v1.list_persistent_volume_claim_for_all_namespaces().items
+        # Get available storage classes
+        try:
+            sc_list = v1.list_storage_class().items
+            available_classes = [sc.metadata.name for sc in sc_list]
+        except Exception:
+            available_classes = []
+        
         for pvc in pvcs:
             if pvc.status.phase == "Pending":
                 ns = pvc.metadata.namespace
@@ -237,11 +244,13 @@ def detect_failures(context="lab"):
                         for e in events if pvc_name in (e.involved_object.name or "")
                     ][:5],
                     "logs": {},
-                    "pvc": {
+                    "pvc": [{
                         "name": pvc_name,
                         "status": pvc.status.phase,
-                        "capacity": str(pvc.spec.resources.get("requests", {}).get("storage", "unknown"))
-                    },
+                        "capacity": str(pvc.spec.resources.requests.get("storage", "unknown")),
+                        "storage_class": pvc.spec.storage_class_name or "unknown",
+                        "available_classes": available_classes
+                    }],
                     "endpoints": None
                 })
         
