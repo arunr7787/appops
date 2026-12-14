@@ -269,6 +269,10 @@ async function refreshAfterAction(id, completedStep) {
   const d = await api("/api/incidents/" + id + "/diagnosis");
   const nextStep = completedStep + 1;
   
+  // After the final mutating step, tell the operator whether the incident is actually resolved
+  const lastMutating = d.fix_plan.map((s, i) => (s.mutating ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
+  if (completedStep === lastMutating) await showPlanStatus(id);
+  
   // Mark the completed step as done
   const completedItem = document.querySelector(`.fix-step[data-step="${completedStep}"]`);
   if (completedItem) {
@@ -291,6 +295,30 @@ async function refreshAfterAction(id, completedStep) {
       }
     }
   }
+}
+
+async function showPlanStatus(id) {
+  let live = false;
+  try {
+    const { incidents } = await api("/api/incidents");
+    live = incidents.some((i) => i.id === id);
+  } catch (e) {
+    return; // status is best-effort; don't break the page
+  }
+  const html = live
+    ? `<div class="card" id="plan-status" style="background:#fff3cd;border-left:4px solid #ffc107;margin:1rem 0;">
+        <strong>⚠️ Plan executed — incident still listed.</strong>
+        <p class="muted">The workload appears to still be failing. Recreate steps reproduce the original command by design — edit the recreate command above to a working image/command and approve it again to resolve the incident.</p>
+      </div>`
+    : `<div class="card" id="plan-status" style="background:#d4edda;border-left:4px solid #28a745;margin:1rem 0;">
+        <strong>✅ Incident no longer listed.</strong>
+        <p class="muted">If the final step recreated a workload with the original failing command, it will reappear within ~30s (next detector scan) — recreate steps reproduce the failure by design. Edit the recreate command to a working one to resolve it permanently.</p>
+      </div>`;
+  const holder = document.createElement("div");
+  holder.innerHTML = html;
+  const banner = holder.firstElementChild;
+  const fixH2 = [...document.querySelectorAll("#view h2")].find((h) => h.textContent.trim() === "Fix plan");
+  if (fixH2) fixH2.before(banner); else $("#view").prepend(banner);
 }
 
 async function makeReport(id) {
