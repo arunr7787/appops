@@ -332,9 +332,13 @@ def get_cached_diagnosis(incident_id):
 
 def diagnose(incident_id, _fallback=None):
     """Diagnose an incident. If incident is gone and _fallback provided, use that instead."""
-    # If we have a cached diagnosis and no fallback, use cache
+    # Only use the cache if the incident is no longer live; a live incident is
+    # re-diagnosed so the summary reflects current state (and LLM failures retry).
     if _fallback is None and incident_id in _DIAGNOSIS_CACHE:
-        return _DIAGNOSIS_CACHE[incident_id]
+        try:
+            tools.get_incident(incident_id)
+        except KeyError:
+            return _DIAGNOSIS_CACHE[incident_id]
     
     # Try to gather from live incident; fall back to _fallback or cache
     if _fallback is not None:

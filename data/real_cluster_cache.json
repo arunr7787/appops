@@ -29,26 +29,14 @@
         {
           "type": "Warning",
           "reason": "Failed",
-          "message": "Failed to pull image \"nonexistent/image:latest\": failed to pull and unpack image \"docker.io/nonexistent/image:latest\": failed to resolve reference \"docker.io/nonexistent/image:latest\": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed",
-          "timestamp": "2026-12-14T06:17:32+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "Failed",
-          "message": "Error: ErrImagePull",
-          "timestamp": "2026-12-14T06:17:32+00:00"
+          "message": "Error: ImagePullBackOff",
+          "timestamp": "2026-12-14T08:29:41+00:00"
         },
         {
           "type": "Warning",
           "reason": "Failed",
           "message": "Error: ImagePullBackOff",
-          "timestamp": "2026-12-14T06:59:36+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "Failed",
-          "message": "Error: ImagePullBackOff",
-          "timestamp": "2026-12-14T06:58:11+00:00"
+          "timestamp": "2026-12-14T08:28:12+00:00"
         }
       ],
       "logs": {},
@@ -60,7 +48,7 @@
       "title": "test-crash CrashLoopBackOff",
       "namespace": "appops-test",
       "severity": "high",
-      "description": "Pod test-crash is in CrashLoopBackOff with 3 restarts",
+      "description": "Pod test-crash is in CrashLoopBackOff with 5 restarts",
       "workload": {
         "kind": "Pod",
         "name": "test-crash",
@@ -75,7 +63,7 @@
           "name": "test-crash",
           "phase": "Running",
           "ready": false,
-          "restarts": 3,
+          "restarts": 5,
           "reason": "CrashLoopBackOff",
           "node": "lab"
         }
@@ -84,32 +72,32 @@
         {
           "type": "Warning",
           "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(0e661aa3-7310-4fb0-9fba-f3db85c4feae)",
-          "timestamp": "2026-12-14T06:17:23+00:00"
+          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(f3bfd598-fb0f-43e4-ac04-71287d88034e)",
+          "timestamp": "2026-12-14T08:18:28+00:00"
         },
         {
           "type": "Warning",
           "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(0a559cb5-1408-46b7-8eda-26c25b58fe5c)",
-          "timestamp": "2026-12-14T06:19:20+00:00"
+          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(14a7cd96-443e-4ad7-b83c-c945eb8e0715)",
+          "timestamp": "2026-12-14T08:26:54+00:00"
         },
         {
           "type": "Warning",
           "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(151f8e27-31cf-4212-ad64-37c38c8c66b9)",
-          "timestamp": "2026-12-14T06:21:57+00:00"
+          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(d0ef3743-4966-488c-91cb-d48e9a28fb6a)",
+          "timestamp": "2026-12-14T08:28:00+00:00"
         },
         {
           "type": "Warning",
           "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(c2cce0fd-4524-4a21-8e19-470a6c9b5d83)",
-          "timestamp": "2026-12-14T06:23:33+00:00"
+          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(566af031-bd24-47bc-a8de-4c4ed4cd3bcf)",
+          "timestamp": "2026-12-14T08:28:56+00:00"
         },
         {
           "type": "Warning",
           "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(c27a32d0-428d-4773-905d-a4454126e4ae)",
-          "timestamp": "2026-12-14T06:25:19+00:00"
+          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(c80dc224-9d29-4d6a-b632-84a467648e33)",
+          "timestamp": "2026-12-14T08:31:58+00:00"
         }
       ],
       "logs": {},
@@ -141,14 +129,7 @@
           "node": "lab"
         }
       ],
-      "events": [
-        {
-          "type": "Warning",
-          "reason": "Failed",
-          "message": "Error: failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"--stress\": executable file not found in $PATH",
-          "timestamp": "2026-12-14T06:14:38+00:00"
-        }
-      ],
+      "events": [],
       "logs": {},
       "pvc": null,
       "endpoints": null
@@ -183,7 +164,7 @@
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "timestamp": "2026-12-14T06:58:57+00:00"
+          "timestamp": "2026-12-14T08:28:57+00:00"
         }
       ],
       "logs": {},
@@ -220,13 +201,13 @@
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: persistentvolumeclaim \"nonexistent-pvc\" not found. not found",
-          "timestamp": "2026-12-14T06:59:57+00:00"
+          "timestamp": "2026-12-14T08:29:57+00:00"
         },
         {
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: persistentvolumeclaim \"nonexistent-pvc\" not found. not found",
-          "timestamp": "2026-12-14T06:55:57+00:00"
+          "timestamp": "2026-12-14T08:30:57+00:00"
         }
       ],
       "logs": {},
@@ -264,5 +245,5 @@
       "endpoints": null
     }
   ],
-  "ts": 1797231605.4060721
+  "ts": 1797237168.0345259
 }
