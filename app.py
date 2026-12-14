@@ -159,27 +159,33 @@ def get_diagnosis(incident_id: str):
 @app.post("/api/incidents/{incident_id}/diagnose")
 def diagnose(request: Request, incident_id: str):
     try:
-        blocked = guardrails.check_incident(tools.get_incident(incident_id))
-        if blocked:
-            request.state.obs.update(refused=blocked["reason"], incident=incident_id)
-            return {"incident_id": incident_id, "refused": blocked}
-        d = agent.diagnose(incident_id)
-        request.state.obs.update(incident=incident_id, category=d["category"], mode=d["mode"],
-                                 tools=[t["tool"] for t in d["tools"]], hit_count=len(d["citations"]),
-                                 hits=[c["cite"] for c in d["citations"]])
-        return d
+        inc = tools.get_incident(incident_id)
     except KeyError:
         raise HTTPException(404, "unknown incident")
+    
+    blocked = guardrails.check_incident(inc)
+    if blocked:
+        request.state.obs.update(refused=blocked["reason"], incident=incident_id)
+        return {"incident_id": incident_id, "refused": blocked}
+    
+    d = agent.diagnose(incident_id)
+    request.state.obs.update(incident=incident_id, category=d["category"], mode=d["mode"],
+                             tools=[t["tool"] for t in d["tools"]], hit_count=len(d["citations"]),
+                             hits=[c["cite"] for c in d["citations"]])
+    return d
 
 
 @app.post("/api/incidents/{incident_id}/report")
 def make_report(incident_id: str):
     try:
-        if guardrails.check_incident(tools.get_incident(incident_id)):
-            raise HTTPException(422, "out of scope: escalate to the platform team")
-        r = reports.create(incident_id)
+        inc = tools.get_incident(incident_id)
     except KeyError:
         raise HTTPException(404, "unknown incident")
+    
+    if guardrails.check_incident(inc):
+        raise HTTPException(422, "out of scope: escalate to the platform team")
+    
+    r = reports.create(incident_id)
     return {"id": r["id"], "url": f"/reports/{r['id']}"}
 
 

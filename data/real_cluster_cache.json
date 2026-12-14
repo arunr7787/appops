@@ -30,25 +30,25 @@
           "type": "Warning",
           "reason": "Failed",
           "message": "Failed to pull image \"nonexistent/image:latest\": failed to pull and unpack image \"docker.io/nonexistent/image:latest\": failed to resolve reference \"docker.io/nonexistent/image:latest\": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed",
-          "timestamp": "2026-12-14T06:16:01+00:00"
+          "timestamp": "2026-12-14T06:17:32+00:00"
         },
         {
           "type": "Warning",
           "reason": "Failed",
           "message": "Error: ErrImagePull",
-          "timestamp": "2026-12-14T06:16:01+00:00"
+          "timestamp": "2026-12-14T06:17:32+00:00"
         },
         {
           "type": "Warning",
           "reason": "Failed",
           "message": "Error: ImagePullBackOff",
-          "timestamp": "2026-12-14T06:15:47+00:00"
+          "timestamp": "2026-12-14T06:24:40+00:00"
         },
         {
           "type": "Warning",
           "reason": "Failed",
           "message": "Error: ImagePullBackOff",
-          "timestamp": "2026-12-14T06:13:12+00:00"
+          "timestamp": "2026-12-14T06:28:07+00:00"
         }
       ],
       "logs": {},
@@ -56,11 +56,11 @@
       "endpoints": null
     },
     {
-      "id": "real-crash-test-crash",
-      "title": "test-crash CrashLoopBackOff",
+      "id": "real-error-test-crash",
+      "title": "test-crash Error",
       "namespace": "appops-test",
-      "severity": "high",
-      "description": "Pod test-crash is in CrashLoopBackOff with 4 restarts",
+      "severity": "medium",
+      "description": "Pod test-crash container exited with error: unknown",
       "workload": {
         "kind": "Pod",
         "name": "test-crash",
@@ -75,8 +75,8 @@
           "name": "test-crash",
           "phase": "Running",
           "ready": false,
-          "restarts": 4,
-          "reason": "CrashLoopBackOff",
+          "restarts": 2,
+          "reason": "Error",
           "node": "lab"
         }
       ],
@@ -85,13 +85,31 @@
           "type": "Warning",
           "reason": "BackOff",
           "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(0e661aa3-7310-4fb0-9fba-f3db85c4feae)",
-          "timestamp": "2026-12-14T06:15:55+00:00"
+          "timestamp": "2026-12-14T06:17:23+00:00"
         },
         {
           "type": "Warning",
           "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(5188f12d-2f66-4742-b853-d9afe0b43bdf)",
-          "timestamp": "2026-12-14T06:11:20+00:00"
+          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(0a559cb5-1408-46b7-8eda-26c25b58fe5c)",
+          "timestamp": "2026-12-14T06:19:20+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "BackOff",
+          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(151f8e27-31cf-4212-ad64-37c38c8c66b9)",
+          "timestamp": "2026-12-14T06:21:57+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "BackOff",
+          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(c2cce0fd-4524-4a21-8e19-470a6c9b5d83)",
+          "timestamp": "2026-12-14T06:23:33+00:00"
+        },
+        {
+          "type": "Warning",
+          "reason": "BackOff",
+          "message": "Back-off restarting failed container test-crash in pod test-crash_appops-test(c27a32d0-428d-4773-905d-a4454126e4ae)",
+          "timestamp": "2026-12-14T06:25:19+00:00"
         }
       ],
       "logs": {},
@@ -165,7 +183,7 @@
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "timestamp": "2026-12-14T06:13:57+00:00"
+          "timestamp": "2026-12-14T06:23:57+00:00"
         }
       ],
       "logs": {},
@@ -202,13 +220,13 @@
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: persistentvolumeclaim \"nonexistent-pvc\" not found. not found",
-          "timestamp": "2026-12-14T06:14:35+00:00"
+          "timestamp": "2026-12-14T06:24:57+00:00"
         },
         {
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: persistentvolumeclaim \"nonexistent-pvc\" not found. not found",
-          "timestamp": "2026-12-14T06:15:57+00:00"
+          "timestamp": "2026-12-14T06:25:57+00:00"
         }
       ],
       "logs": {},
@@ -246,5 +264,5 @@
       "endpoints": null
     }
   ],
-  "ts": 1797228964.6403232
+  "ts": 1797229703.885387
 }
