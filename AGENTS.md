@@ -80,6 +80,7 @@ kubectl delete deployment test-broken-deploy
 - Frontend shows execution output with success (green) or failure (red) styling
 - **Cache fallback**: If incident disappears mid-fix-plan (e.g., pod deleted), agent.py's `_DIAGNOSIS_CACHE` preserves the diagnosis and fix plan so remaining steps can still be approved and executed
 - **Editable commands**: Steps whose `cmd` contains `<image>` or `<correct-image>` render as editable inputs; the frontend sends the edited command via `{cmd}` JSON body on approve, and `actions.decide(aid, approve, cmd=None)` runs the override instead of the placeholder
+- **Faithful pod recreation**: realcluster.py captures each pod's container command/args (`_container_command`) and restart policy into the incident workload; agent.py's `_recreate_cmd` interpolates them into bare-pod recreate steps so approving the step reproduces the original failure (e.g. crashloop pods get `--restart=OnFailure -- <command>` back)
 
 ## Git
 - **Remote**: github.com:arunr7787/appops.git
