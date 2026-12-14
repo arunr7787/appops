@@ -56,11 +56,11 @@
       "endpoints": null
     },
     {
-      "id": "real-error-test-crash",
-      "title": "test-crash Error",
+      "id": "real-crash-test-crash",
+      "title": "test-crash CrashLoopBackOff",
       "namespace": "appops-test",
-      "severity": "medium",
-      "description": "Pod test-crash container exited with error: unknown",
+      "severity": "high",
+      "description": "Pod test-crash is in CrashLoopBackOff with 3 restarts",
       "workload": {
         "kind": "Pod",
         "name": "test-crash",
@@ -75,8 +75,8 @@
           "name": "test-crash",
           "phase": "Running",
           "ready": false,
-          "restarts": 2,
-          "reason": "Error",
+          "restarts": 3,
+          "reason": "CrashLoopBackOff",
           "node": "lab"
         }
       ],
@@ -264,5 +264,5 @@
       "endpoints": null
     }
   ],
-  "ts": 1797229703.885387
+  "ts": 1797229734.077604
 }
