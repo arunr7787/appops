@@ -62,7 +62,7 @@ def classify(inc, calls):
         
         if wl["kind"] == "Deployment":
             fix_steps.append(step(
-                "Point the Deployment at an existing tag", 
+                f"Point the Deployment at an existing tag (current: {wl['image']})", 
                 f"kubectl -n {ns} set image deploy/{name} {name}=<existing-tag>", 
                 True
             ))
@@ -78,13 +78,13 @@ def classify(inc, calls):
                 True
             ))
             fix_steps.append(step(
-                "Recreate the Pod with the correct image tag", 
+                f"Recreate the Pod with the correct image tag (current: {wl['image']})", 
                 f"kubectl -n {ns} run {name} --image=\"<correct-image>\" --restart=Never", 
                 True
             ))
         else:
             fix_steps.append(step(
-                "Update the workload to use a valid image", 
+                f"Update the workload to use a valid image (current: {wl['image']})", 
                 f"kubectl -n {ns} patch {wl['kind'].lower()}/{name} --type=json -p='[{{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/image\",\"value\":\"<correct-image-tag>\"}}]'", 
                 True
             ))

@@ -30,7 +30,7 @@
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "timestamp": "2026-12-13T18:48:55+00:00"
+          "timestamp": "2026-12-14T05:33:57+00:00"
         }
       ],
       "logs": {},
@@ -66,32 +66,14 @@
         {
           "type": "Warning",
           "reason": "Failed",
-          "message": "Error: ImagePullBackOff",
-          "timestamp": "2026-12-13T18:00:31+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "Failed",
           "message": "Failed to pull image \"nonexistent/image:latest\": failed to pull and unpack image \"docker.io/nonexistent/image:latest\": failed to resolve reference \"docker.io/nonexistent/image:latest\": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed",
-          "timestamp": "2026-12-13T18:14:25+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "Failed",
-          "message": "Error: ErrImagePull",
-          "timestamp": "2026-12-13T18:14:25+00:00"
+          "timestamp": "2026-12-14T05:03:12+00:00"
         },
         {
           "type": "Warning",
           "reason": "Failed",
           "message": "Error: ImagePullBackOff",
-          "timestamp": "2026-12-13T18:16:41+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "Failed",
-          "message": "Failed to pull image \"nonexistent/image:latest\": failed to pull and unpack image \"docker.io/nonexistent/image:latest\": failed to resolve reference \"docker.io/nonexistent/image:latest\": pull access denied, repository does not exist or may require authorization: server message: insufficient_scope: authorization failed",
-          "timestamp": "2026-12-13T18:45:45+00:00"
+          "timestamp": "2026-12-14T05:33:10+00:00"
         }
       ],
       "logs": {},
@@ -103,7 +85,7 @@
       "title": "test-crash CrashLoopBackOff",
       "namespace": "default",
       "severity": "high",
-      "description": "Pod test-crash is in CrashLoopBackOff with 5 restarts",
+      "description": "Pod test-crash is in CrashLoopBackOff with 131 restarts",
       "workload": {
         "kind": "Pod",
         "name": "test-crash",
@@ -118,7 +100,7 @@
           "name": "test-crash",
           "phase": "Running",
           "ready": false,
-          "restarts": 5,
+          "restarts": 131,
           "reason": "CrashLoopBackOff",
           "node": "lab"
         }
@@ -127,32 +109,8 @@
         {
           "type": "Warning",
           "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(d235d088-54c0-49fa-94cd-9d11a9b678e4)",
-          "timestamp": "2026-12-13T17:49:37+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(18228b39-2dea-4d26-8856-9cea2fc78e24)",
-          "timestamp": "2026-12-13T17:56:37+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(d323d413-1848-4d14-9d6d-107a1ea3fe0f)",
-          "timestamp": "2026-12-13T17:59:42+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(af97f7b8-8f5d-4c16-b4a3-1d30b86f8159)",
-          "timestamp": "2026-12-13T18:08:10+00:00"
-        },
-        {
-          "type": "Warning",
-          "reason": "BackOff",
-          "message": "Back-off restarting failed container test-crash in pod test-crash_default(2786866c-c608-4edf-b70f-ede49940a054)",
-          "timestamp": "2026-12-13T18:12:47+00:00"
+          "message": "Back-off restarting failed container test-crash in pod test-crash_default(5188f12d-2f66-4742-b853-d9afe0b43bdf)",
+          "timestamp": "2026-12-14T05:36:21+00:00"
         }
       ],
       "logs": {},
@@ -249,7 +207,7 @@
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: persistentvolumeclaim \"nonexistent-pvc\" not found. not found",
-          "timestamp": "2026-12-13T18:45:55+00:00"
+          "timestamp": "2026-12-14T05:35:57+00:00"
         }
       ],
       "logs": {},
@@ -257,5 +215,5 @@
       "endpoints": null
     }
   ],
-  "ts": 1797187753.351037
+  "ts": 1797226674.689947
 }
