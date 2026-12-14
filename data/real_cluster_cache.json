@@ -56,7 +56,7 @@
       "title": "test-crash CrashLoopBackOff",
       "namespace": "appops-test",
       "severity": "high",
-      "description": "Pod test-crash is in CrashLoopBackOff with 4 restarts",
+      "description": "Pod test-crash is in CrashLoopBackOff with 5 restarts",
       "workload": {
         "kind": "Pod",
         "name": "test-crash",
@@ -73,7 +73,7 @@
           "name": "test-crash",
           "phase": "Running",
           "ready": false,
-          "restarts": 4,
+          "restarts": 5,
           "reason": "CrashLoopBackOff",
           "node": "lab"
         }
@@ -223,7 +223,7 @@
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: persistentvolumeclaim \"nonexistent-pvc\" not found. not found",
-          "timestamp": "2026-12-14T09:15:58+00:00"
+          "timestamp": "2026-12-14T09:20:58+00:00"
         }
       ],
       "logs": {},
@@ -263,5 +263,5 @@
       "endpoints": null
     }
   ],
-  "ts": 1797240018.981761
+  "ts": 1797240170.075499
 }
