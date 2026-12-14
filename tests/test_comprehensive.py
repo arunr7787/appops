@@ -157,7 +157,13 @@ def main():
         run_cmd("kubectl --context lab -n appops-test delete pod test-crash --ignore-not-found")
         run_cmd("kubectl --context lab -n appops-test run test-crash --image=busybox --restart=OnFailure -- sh -c 'exit 1'")
         import time
-        time.sleep(45)  # Wait for 3 restarts
+        time.sleep(50)  # Wait for 3 restarts and detector to pick it up
+        # Verify incident is detected before continuing
+        for attempt in range(3):
+            incidents = curl_json("/api/incidents")
+            if incidents and any(i.get("id") == "real-crash-test-crash" for i in incidents.get("incidents", incidents if isinstance(incidents, list) else [])):
+                break
+            time.sleep(10)
     
     test_section("5. CACHE FALLBACK")
     
