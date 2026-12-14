@@ -9,3 +9,4 @@ data/reports/
 data/evals/history.jsonl
 data/actions.json
 data/feedback.jsonl
+k8s-state/

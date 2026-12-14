@@ -76,6 +76,10 @@ Feedback: each answer and diagnosis has thumbs. `POST /api/feedback` with `{"kin
     python3 tests/smoke_test.py            # local + live, needs the app running
     python3 tests/smoke_test.py --live-only
 
+## Local cluster
+
+`scripts/k8s.sh start|stop|save [cluster]` runs the `lab` Kubernetes cluster on Apple's `container` tool (macOS). Stop deletes the cluster to free its memory, so it first saves everything in the `default` and `appops-test` namespaces to `k8s-state/`, and start restores it. If anything cannot be read, the cluster is not deleted. The saved files can contain Secrets and are ignored by git: use this for test clusters only.
+
 ## Live process
 
 On macOS the app runs under a LaunchAgent, `~/Library/LaunchAgents/com.arunr.appops-app.plist` (machine-specific, not in the repo). `scripts/restart.sh` runs the eval gate, restarts that agent and runs the live smoke.
