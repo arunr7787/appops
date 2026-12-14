@@ -13,6 +13,10 @@ QUERY = {
     "pvc-pending": "PVC Pending storageclass unbound",
     "sts-volume": "StatefulSet volume Multi-Attach PVC pod stuck",
     "no-endpoints": "Service no endpoints selector labels",
+    "pending": "Pod Pending scheduling PVC volume not bound",
+    "pending-pvc": "PVC not found persistentvolumeclaim pending pod volume",
+    "starterror": "StartError container start failed configuration invalid",
+    "error": "Error container exited restart failed command permission",
 }
 
 
@@ -140,6 +144,106 @@ def classify(inc, calls):
             step("Change the probe path to the app's real health route (/health)", f"kubectl -n {ns} edit deploy/{name}", True),
             step("Add a startupProbe or raise initialDelaySeconds if startup is slow", None),
             step("Confirm pods turn Ready", f"kubectl -n {ns} get pods -l app={name}")]
+
+    # StartError: container failed to start (exec not found, etc)
+    if any(p["reason"] == "StartError" for p in pods):
+        pod = next(p for p in pods if p["reason"] == "StartError")
+        desc = inc.get("description", "")
+        # Extract the actual error from description
+        error_match = re.search(r"error during container init: (.+)$", desc)
+        error_detail = error_match.group(1) if error_match else "container init failed"
+        
+        fix_steps = [
+            step("Check the container command and entrypoint", 
+                 f"kubectl -n {ns} describe pod {name} | grep -A10 'Command:'", 
+                 False),
+            step("Verify the image has the binary you're trying to run", 
+                 f"kubectl -n {ns} run debug --image={wl['image']} --rm -it -- sh", 
+                 False),
+            step("Delete the Pod with the bad command", 
+                 f"kubectl -n {ns} delete pod/{name}", 
+                 True),
+            step("Recreate with the correct command or entrypoint", 
+                 f"kubectl -n {ns} run {name} --image=\"{wl['image']}\" --restart=Never -- <command>", 
+                 True)
+        ]
+        
+        return "starterror", f"{name} failed to start: {error_detail}", [
+            ("list_pods", f"Pod {pod['name']} in StartError, restarts {pod['restarts']}"),
+            ("get_workload", f"image {wl['image']}")], fix_steps
+
+    # Error: container exited with error (exit code != 0)
+    if any(p["reason"] == "Error" for p in pods) and all(p["restarts"] < 3 for p in pods):
+        pod = next(p for p in pods if p["reason"] == "Error")
+        
+        fix_steps = [
+            step("Check the logs for the error that caused the exit", 
+                 f"kubectl -n {ns} logs {name}", 
+                 False),
+            step("Verify the command and its arguments are correct", 
+                 f"kubectl -n {ns} describe pod {name} | grep -A5 'Command:'", 
+                 False),
+            step("Delete the Pod that exited with error", 
+                 f"kubectl -n {ns} delete pod/{name}", 
+                 True),
+            step("Recreate with corrected command or configuration", 
+                 f"kubectl -n {ns} run {name} --image=\"{wl['image'] or 'busybox'}\" --restart=Never -- <command>", 
+                 True)
+        ]
+        
+        return "error", f"{name} exited with error (exit code likely non-zero)", [
+            ("list_pods", f"Pod {pod['name']} in Error state, restarts {pod['restarts']}"),
+            ("get_workload", f"image {wl['image'] or 'unknown'}")], fix_steps
+
+    # Pending: pod cannot be scheduled (PVC not found, resource constraints, etc)
+    if all(p["phase"] == "Pending" for p in pods):
+        pod = pods[0]
+        # Check if it's a PVC issue (events is a string, not a list)
+        if "persistentvolumeclaim" in events and "not found" in events:
+            pvc_error = events
+            pvc_name = "unknown"
+            pvc_match = re.search(r'persistentvolumeclaim "([^"]+)" not found', events)
+            if pvc_match:
+                pvc_name = pvc_match.group(1)
+            
+            fix_steps = [
+                step("Check if the PVC exists", 
+                     f"kubectl -n {ns} get pvc {pvc_name}", 
+                     False),
+                step("Create the missing PVC or fix the pod spec to reference an existing PVC", 
+                     f"kubectl -n {ns} get pvc", 
+                     False),
+                step("Delete the Pending pod", 
+                     f"kubectl -n {ns} delete pod/{name}", 
+                     True),
+                step("Recreate the pod once the PVC is available", 
+                     f"kubectl -n {ns} run {name} --image=\"{wl['image'] or 'busybox'}\" --restart=Never", 
+                     True)
+            ]
+            
+            return "pending-pvc", f"{name} is Pending because PVC '{pvc_name}' does not exist", [
+                ("list_pods", f"Pod {pod['name']} in Pending phase"),
+                ("get_events", f"FailedScheduling: PVC '{pvc_name}' not found")], fix_steps
+        else:
+            # Generic scheduling failure
+            fix_steps = [
+                step("Check why the pod cannot be scheduled", 
+                     f"kubectl -n {ns} describe pod {name} | grep -A10 'Events:'", 
+                     False),
+                step("Check node resources and taints", 
+                     "kubectl get nodes -o wide", 
+                     False),
+                step("Delete the Pending pod", 
+                     f"kubectl -n {ns} delete pod/{name}", 
+                     True),
+                step("Recreate once scheduling constraints are resolved", 
+                     f"kubectl -n {ns} run {name} --image=\"{wl['image'] or 'busybox'}\" --restart=Never", 
+                     True)
+            ]
+            
+            return "pending", f"{name} is Pending and cannot be scheduled", [
+                ("list_pods", f"Pod {pod['name']} in Pending phase, not scheduled"),
+                ("get_events", "Scheduling failure")], fix_steps
 
     if "CrashLoopBackOff" in events or any(p["reason"] == "CrashLoopBackOff" for p in pods):
         logs_result = t["get_logs"]
