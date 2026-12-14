@@ -152,6 +152,12 @@ def main():
                     check("Has execution sub-object", "execution" in result)
                     check("Has success flag", result.get("execution", {}).get("success") is not None)
                     check("Has returncode", result.get("execution", {}).get("returncode") is not None)
+        
+        # Action test may have deleted the pod - recreate it for subsequent tests
+        run_cmd("kubectl --context lab -n appops-test delete pod test-crash --ignore-not-found")
+        run_cmd("kubectl --context lab -n appops-test run test-crash --image=busybox --restart=OnFailure -- sh -c 'exit 1'")
+        import time
+        time.sleep(45)  # Wait for 3 restarts
     
     test_section("5. CACHE FALLBACK")
     
