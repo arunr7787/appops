@@ -1,6 +1,7 @@
 import os
 import time
 import json
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -25,19 +26,21 @@ from dashboard_auth import LoginGate
 ROOT = Path(__file__).parent
 PORT = int(os.getenv("PORT", "8810"))
 
-app = FastAPI(title="AppOps Desk")
-app.add_middleware(LoginGate)
-app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
-
-@app.on_event("startup")
-def startup_event():
+@asynccontextmanager
+async def lifespan(app):
     """Start real-cluster detector on app startup."""
     try:
         realcluster.start_detector("lab")
         print("Real-cluster detector started")
     except Exception as e:
         print(f"Failed to start real-cluster detector: {e}")
+    yield
+
+
+app = FastAPI(title="AppOps Desk", lifespan=lifespan)
+app.add_middleware(LoginGate)
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 
 @app.middleware("http")
@@ -78,20 +81,15 @@ def stop_realcluster():
 @app.get("/api/realcluster/status")
 def realcluster_status():
     """Get detector status and cache info."""
-    return {
-        "running": realcluster._detector_running,
-        "cache_age": time.time() - realcluster._cache["ts"] if realcluster._cache["ts"] else None,
-        "incident_count": len(realcluster._cache["data"]["incidents"]) if realcluster._cache["data"] else 0
-    }
+    return realcluster.status()
 
 
 @app.post("/api/realcluster/scan")
 def trigger_scan(context: str = "lab"):
     """Trigger on-demand scan (for testing)."""
-    incidents = realcluster.detect_failures(context)
-    realcluster._cache["data"] = {"incidents": incidents, "ts": time.time()}
-    realcluster._save_cache(realcluster._cache["data"])
-    return {"incidents": len(incidents), "ids": [i["id"] for i in incidents]}
+    incidents = realcluster.force_scan(context)
+    return {"incidents": len(incidents), "ids": [i["id"] for i in incidents],
+            "last_error": realcluster.get_last_error()["error"]}
 
 
 @app.get("/api/search")

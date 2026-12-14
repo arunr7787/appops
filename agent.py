@@ -24,6 +24,22 @@ def step(text, cmd=None, mutating=False):
     return {"text": text, "cmd": cmd, "mutating": mutating}
 
 
+def _recreate_cmd(ns, name, wl, image, default_restart="Never", placeholder=False, suffix=""):
+    """Faithful bare-pod recreate: preserves the pod's restart policy and command/args
+    so re-running the step reproduces the failure. Falls back to placeholders when the
+    detector did not capture them."""
+    rp = wl.get("restart_policy") or ""
+    if rp not in ("Always", "OnFailure", "Never"):
+        rp = default_restart
+    cmd = f'kubectl -n {ns} run {name} --image="{image}" --restart={rp}'
+    container_cmd = wl.get("command")
+    if container_cmd:
+        cmd += f" -- {container_cmd}"
+    elif placeholder:
+        cmd += " -- '<command>'"
+    return cmd + suffix
+
+
 def gather(incident_id):
     """Pick tools from what the incident has; record why each was called."""
     inc = tools.get_incident(incident_id)
@@ -88,7 +104,7 @@ def classify(inc, calls):
             ))
             fix_steps.append(step(
                 f"Recreate the Pod with the correct image tag (current: {image}, suggested: {suggested_image})", 
-                f"kubectl -n {ns} run {name} --image=\"{suggested_image}\" --restart=Never", 
+                _recreate_cmd(ns, name, wl, suggested_image), 
                 True
             ))
         else:
@@ -169,7 +185,7 @@ def classify(inc, calls):
                  f"kubectl -n {ns} delete pod/{name}", 
                  True),
             step("Recreate with the correct command or entrypoint", 
-                 f"kubectl -n {ns} run {name} --image=\"{wl['image']}\" --restart=Never -- <command>", 
+                 _recreate_cmd(ns, name, wl, wl['image'], placeholder=True), 
                  True)
         ]
         
@@ -192,7 +208,7 @@ def classify(inc, calls):
                  f"kubectl -n {ns} delete pod/{name}", 
                  True),
             step("Recreate with corrected command or configuration", 
-                 f"kubectl -n {ns} run {name} --image=\"{wl['image'] or 'busybox'}\" --restart=Never -- <command>", 
+                 _recreate_cmd(ns, name, wl, wl['image'] or 'busybox', placeholder=True), 
                  True)
         ]
         
@@ -222,7 +238,7 @@ def classify(inc, calls):
                      f"kubectl -n {ns} delete pod/{name}", 
                      True),
                 step("Recreate the pod once the PVC is available", 
-                     f"kubectl -n {ns} run {name} --image=\"{wl['image'] or 'busybox'}\" --restart=Never", 
+                     _recreate_cmd(ns, name, wl, wl['image'] or 'busybox'), 
                      True)
             ]
             
@@ -242,7 +258,7 @@ def classify(inc, calls):
                      f"kubectl -n {ns} delete pod/{name}", 
                      True),
                 step("Recreate once scheduling constraints are resolved", 
-                     f"kubectl -n {ns} run {name} --image=\"{wl['image'] or 'busybox'}\" --restart=Never", 
+                     _recreate_cmd(ns, name, wl, wl['image'] or 'busybox'), 
                      True)
             ]
             
@@ -300,7 +316,7 @@ def classify(inc, calls):
             image = wl.get("image", "busybox")
             fix_steps.append(step(
                 "Recreate with corrected spec", 
-                f"kubectl -n {ns} run {name} --image=\"{image}\" --restart=Never # or kubectl apply -f <yaml>", 
+                _recreate_cmd(ns, name, wl, image, default_restart="OnFailure", suffix=" # or kubectl apply -f <yaml>"), 
                 True
             ))
         else:

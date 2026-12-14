@@ -31,7 +31,7 @@ Kubernetes incident desk with synthetic + real-cluster monitoring, RAG, and agen
 
 ## Current state
 - **LLM**: Disabled (no OPENAI_API_KEY), deterministic diagnosis via agent.py rules
-- **Synthetic incidents**: Removed (data/cluster.json now empty)
+- **Synthetic incidents**: Removed (`data/cluster.json` is empty; `tools.py` serves real-cluster incidents only)
 - **Real incidents**: 7 detected (test-crash CrashLoop, test-badimage ImagePull, test-oom StartError, test-perm-denied Error, test-pending-pod Pending, test-pvc-stuck Pending, and deployment issues)
 - **Lab cluster**: Apple container Kubernetes v1.35.5 with test workloads in appops-test namespace
 - **Eval score**: 1.0 (15/15 passing: 2 diagnosis, 7 retrieval, 5 guardrails)
@@ -67,10 +67,10 @@ kubectl delete deployment test-broken-deploy
 - **tools.py**: Incident data accessors (real-only now, no synthetic merge)
 - **agent.py**: Deterministic diagnosis (gather → classify → diagnose), no LLM required; maintains `_DIAGNOSIS_CACHE` for cache fallback when incidents disappear
 - **rag.py**: Retrieval-augmented generation for incident search
-- **realcluster.py**: Live cluster polling, background detector thread, cache management
+- **realcluster.py**: Live cluster polling, background detector thread, cache management (thread-safe: cache lock never held during kubectl scans; scans serialized via `_fetch_lock`; detector state via `_detector_lock`; last error exposed via `get_last_error()`/`status()`)
 - **evals.py**: Golden tests vs baseline.json, regression gate
-- **actions.py**: Fix plan execution (approve → run commands via subprocess, show results); uses cached fix plan if incident gone
-- **app.py**: FastAPI routes, middleware, static files, startup detector hook
+- **actions.py**: Fix plan execution (approve → run commands via subprocess, show results); uses cached fix plan if incident gone; `data/actions.json` writes are lock-protected with atomic temp-file replace
+- **app.py**: FastAPI routes, middleware, static files; detector starts via lifespan handler (no deprecated `@app.on_event`)
 
 ## Action approval flow
 - Fix plans contain steps with `mutating: true/false` and optional `cmd` field

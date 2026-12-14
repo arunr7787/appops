@@ -1,5 +1,6 @@
 """Read-only real-cluster mode: poll a live Kubernetes context, detect failures."""
 import json
+import shlex
 import time
 import threading
 import traceback
@@ -14,7 +15,10 @@ POLL_INTERVAL = 30  # seconds
 CACHE_TTL = 15  # seconds (stale-after)
 
 _cache = {"data": None, "ts": 0, "lock": threading.Lock()}
+_fetch_lock = threading.Lock()   # serializes on-demand scans; never held during cache reads
+_detector_lock = threading.Lock()  # guards _detector_running across threads
 _detector_running = False
+_last_error = {"error": None, "ts": 0}  # last detect_failures() error, for observability
 
 
 def load_config(context_name):
@@ -39,12 +43,24 @@ def _load_cache():
 def _save_cache(data):
     try:
         CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE_FILE.write_text(json.dumps(data, indent=2, default=str))
+        tmp = CACHE_FILE.with_suffix(".json.tmp")  # atomic replace: readers never see a half-written cache
+        tmp.write_text(json.dumps(data, indent=2, default=str))
+        tmp.replace(CACHE_FILE)
     except Exception as e:
         print(f"[realcluster] cache save error: {e}")
 
 
-def _make_incident(incident_id, title, ns, severity, description, kind, name, image, pods, events, pvc=None, endpoints=None):
+def _container_command(pod):
+    """Shell-ready command+args of the pod's first container, for faithful pod recreation."""
+    try:
+        c = pod.spec.containers[0]
+        parts = list(c.command or []) + list(c.args or [])
+        return " ".join(shlex.quote(p) for p in parts) if parts else None
+    except Exception:
+        return None
+
+
+def _make_incident(incident_id, title, ns, severity, description, kind, name, image, pods, events, pvc=None, endpoints=None, command=None, restart_policy=None):
     """Helper to build incident dict."""
     return {
         "id": incident_id,
@@ -58,6 +74,8 @@ def _make_incident(incident_id, title, ns, severity, description, kind, name, im
             "replicas": len(pods) if pods else 1,
             "ready": sum(1 for p in pods if p.get("ready")) if pods else 0,
             "image": image,
+            "command": command,
+            "restart_policy": restart_policy,
             "env_from": None,
             "last_rollout": "unknown"
         },
@@ -141,7 +159,9 @@ def detect_failures(context="lab"):
                         "reason": reason,
                         "node": None
                     }],
-                    [e for e in events if pod_name in (e.involved_object.name or "")]
+                    [e for e in events if pod_name in (e.involved_object.name or "")],
+                    command=_container_command(pod),
+                    restart_policy=pod.spec.restart_policy
                 ))
                 continue
             
@@ -169,7 +189,9 @@ def detect_failures(context="lab"):
                                 "reason": reason,
                                 "node": pod.spec.node_name
                             }],
-                            [e for e in events if pod_name in (e.involved_object.name or "")]
+                            [e for e in events if pod_name in (e.involved_object.name or "")],
+                            command=_container_command(pod),
+                            restart_policy=pod.spec.restart_policy
                         ))
                         continue
                     
@@ -188,7 +210,9 @@ def detect_failures(context="lab"):
                                 "reason": reason,
                                 "node": pod.spec.node_name
                             }],
-                            [e for e in events if pod_name in (e.involved_object.name or "")]
+                            [e for e in events if pod_name in (e.involved_object.name or "")],
+                            command=_container_command(pod),
+                            restart_policy=pod.spec.restart_policy
                         ))
                         continue
                 
@@ -211,7 +235,9 @@ def detect_failures(context="lab"):
                                 "reason": term_reason,
                                 "node": pod.spec.node_name
                             }],
-                            [e for e in events if pod_name in (e.involved_object.name or "")]
+                            [e for e in events if pod_name in (e.involved_object.name or "")],
+                            command=_container_command(pod),
+                            restart_policy=pod.spec.restart_policy
                         ))
                         continue
                     
@@ -231,7 +257,9 @@ def detect_failures(context="lab"):
                                 "reason": "CrashLoopBackOff",
                                 "node": pod.spec.node_name
                             }],
-                            [e for e in events if pod_name in (e.involved_object.name or "")]
+                            [e for e in events if pod_name in (e.involved_object.name or "")],
+                            command=_container_command(pod),
+                            restart_policy=pod.spec.restart_policy
                         ))
                         continue
                     
@@ -251,7 +279,9 @@ def detect_failures(context="lab"):
                                 "reason": term_reason,
                                 "node": pod.spec.node_name
                             }],
-                            [e for e in events if pod_name in (e.involved_object.name or "")]
+                            [e for e in events if pod_name in (e.involved_object.name or "")],
+                            command=_container_command(pod),
+                            restart_policy=pod.spec.restart_policy
                         ))
                         continue
                     
@@ -271,7 +301,9 @@ def detect_failures(context="lab"):
                                 "reason": term_reason,
                                 "node": pod.spec.node_name
                             }],
-                            [e for e in events if pod_name in (e.involved_object.name or "")]
+                            [e for e in events if pod_name in (e.involved_object.name or "")],
+                            command=_container_command(pod),
+                            restart_policy=pod.spec.restart_policy
                         ))
                         continue
         
@@ -389,57 +421,110 @@ def detect_failures(context="lab"):
                 seen.add(inc["id"])
                 unique_incidents.append(inc)
         
+        with _cache["lock"]:
+            _last_error["error"] = None
+            _last_error["ts"] = time.time()
         return unique_incidents
-        
+
     except Exception as e:
         print(f"[realcluster] detection error: {e}")
         print(traceback.format_exc())
+        with _cache["lock"]:
+            _last_error["error"] = f"{type(e).__name__}: {e}"
+            _last_error["ts"] = time.time()
         return []
 
 
 def detector_loop(context="lab"):
     """Background loop: detect failures every POLL_INTERVAL seconds."""
-    global _detector_running
-    _detector_running = True
-    
     while _detector_running:
+        # Detection runs WITHOUT the cache lock so cache reads never block on kubectl.
         incidents = detect_failures(context)
-        
+        ts = time.time()
+        data = {"incidents": incidents, "ts": ts}
         with _cache["lock"]:
-            ts = time.time()
             _cache["ts"] = ts
-            _cache["data"] = {"incidents": incidents, "ts": ts}
-            _save_cache(_cache["data"])
-        
+            _cache["data"] = data
+        _save_cache(data)
         time.sleep(POLL_INTERVAL)
 
 
 def start_detector(context="lab"):
     """Start background detector thread."""
     global _detector_running
-    if _detector_running:
-        return
-    
-    thread = threading.Thread(target=detector_loop, args=(context,), daemon=True, name="realcluster-detector")
-    thread.start()
+    with _detector_lock:
+        if _detector_running:
+            return
+        _detector_running = True
+        thread = threading.Thread(target=detector_loop, args=(context,), daemon=True, name="realcluster-detector")
+        thread.start()
 
 
 def stop_detector():
     """Stop background detector."""
     global _detector_running
-    _detector_running = False
+    with _detector_lock:
+        _detector_running = False
+
+
+def _cache_fresh():
+    with _cache["lock"]:
+        return _cache["data"] is not None and (time.time() - _cache["ts"]) <= CACHE_TTL
+
+
+def _publish(incidents):
+    """Store fresh scan results in cache and persist them."""
+    ts = time.time()
+    data = {"incidents": incidents, "ts": ts}
+    with _cache["lock"]:
+        _cache["ts"] = ts
+        _cache["data"] = data
+    _save_cache(data)
 
 
 def list_real_incidents(context="lab"):
-    """Return cached real incidents (stale-after check)."""
+    """Return cached real incidents; refresh on demand when stale.
+
+    The cache lock is only held for short reads/writes; the (slow) cluster
+    scan runs under _fetch_lock instead, and concurrent refreshers collapse
+    into one scan followed by a fresh-cache re-check.
+    """
+    if _cache_fresh():
+        with _cache["lock"]:
+            return _cache["data"]["incidents"]
+    with _fetch_lock:
+        if _cache_fresh():  # another thread refreshed while we waited
+            with _cache["lock"]:
+                return _cache["data"]["incidents"]
+        _publish(detect_failures(context))
+        with _cache["lock"]:
+            return _cache["data"]["incidents"]
+
+
+def force_scan(context="lab"):
+    """Force an immediate scan and republish the cache (for /api/realcluster/scan)."""
+    with _fetch_lock:
+        incidents = detect_failures(context)
+        _publish(incidents)
+        return incidents
+
+
+def get_last_error():
+    """Return the last detection error (or None) for observability."""
     with _cache["lock"]:
-        if _cache["data"] is None or (time.time() - _cache["ts"]) > CACHE_TTL:
-            # On-demand fetch if stale
-            ts = time.time()
-            _cache["ts"] = ts
-            _cache["data"] = {"incidents": detect_failures(context), "ts": ts}
-            _save_cache(_cache["data"])
-        return _cache["data"]["incidents"]
+        return dict(_last_error)
+
+
+def status():
+    """Detector/cache status snapshot for the status endpoint."""
+    with _cache["lock"]:
+        ts = _cache["ts"]
+        count = len(_cache["data"]["incidents"]) if _cache["data"] else 0
+        last_error = dict(_last_error)
+    return {"running": _detector_running,
+            "cache_age": time.time() - ts if ts else None,
+            "incident_count": count,
+            "last_error": last_error["error"] if last_error["error"] else None}
 
 
 def get_real_incident(incident_id, context="lab"):

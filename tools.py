@@ -1,9 +1,7 @@
-import json
 from pathlib import Path
 
 import realcluster
 
-CLUSTER = Path(__file__).parent / "data" / "cluster.json"
 MAX_LOG_LINES = 40
 
 
@@ -33,10 +31,6 @@ def _incident(incident_id):
             "description": "Incident resolved (diagnosis cached)"
         }
     
-    # Fall back to synthetic
-    for i in json.loads(CLUSTER.read_text())["incidents"]:
-        if i["id"] == incident_id:
-            return i
     raise KeyError(f"unknown incident {incident_id}")
 
 
@@ -86,20 +80,10 @@ TOOLS = {
 
 
 def list_incidents():
-    """Return all incidents (synthetic + real cluster)."""
-    synthetic = json.loads(CLUSTER.read_text())["incidents"]
+    """Return all real-cluster incidents."""
     real = realcluster.list_real_incidents()
-    
-    # Merge, deduplicate by ID
-    seen = set()
-    merged = []
-    for inc in synthetic + real:
-        if inc["id"] not in seen:
-            seen.add(inc["id"])
-            merged.append(inc)
-    
     return [{k: i[k] for k in ("id", "title", "namespace", "severity", "description")}
-            for i in merged]
+            for i in real]
 
 
 def get_incident(incident_id):

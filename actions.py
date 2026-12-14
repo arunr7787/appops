@@ -3,12 +3,17 @@ import json
 import os
 import secrets
 import subprocess
+import threading
 import time
 from pathlib import Path
 
 import agent
 
 FILE = Path(os.getenv("APPOPS_ACTIONS", Path(__file__).parent / "data" / "actions.json"))
+
+# Serializes load-modify-save cycles on actions.json (uvicorn runs routes in
+# a threadpool, so concurrent approvals could otherwise clobber each other).
+_lock = threading.Lock()
 
 
 def _load():
@@ -17,7 +22,9 @@ def _load():
 
 def _save(data):
     FILE.parent.mkdir(parents=True, exist_ok=True)
-    FILE.write_text(json.dumps(data, indent=1))
+    tmp = FILE.with_suffix(".json.tmp")  # atomic replace: readers never see a half-written file
+    tmp.write_text(json.dumps(data, indent=1))
+    os.replace(tmp, FILE)
 
 
 def request(incident_id, step_no):
@@ -38,11 +45,13 @@ def request(incident_id, step_no):
     if not step["mutating"]:
         raise ValueError("step is read-only; no approval needed")
     aid = secrets.token_hex(4)
-    data = _load()
-    data[aid] = {"id": aid, "incident_id": incident_id, "step": step_no, "text": step["text"], "cmd": step["cmd"],
-                 "status": "pending_approval", "created": time.strftime("%Y-%m-%d %H:%M:%S"), "decided": None}
-    _save(data)
-    return data[aid]
+    entry = {"id": aid, "incident_id": incident_id, "step": step_no, "text": step["text"], "cmd": step["cmd"],
+             "status": "pending_approval", "created": time.strftime("%Y-%m-%d %H:%M:%S"), "decided": None}
+    with _lock:
+        data = _load()
+        data[aid] = entry
+        _save(data)
+    return entry
 
 
 def execute_command(cmd, timeout=30):
@@ -92,36 +101,40 @@ def execute_command(cmd, timeout=30):
 
 
 def decide(aid, approve, cmd=None):
-    data = _load()
-    if aid not in data:
-        raise KeyError(aid)
-    a = data[aid]
-    if a["status"] != "pending_approval":
-        raise ValueError(f"already {a['status']}")
-    
-    # Use override command if provided (for editable commands with placeholders)
-    cmd_to_run = cmd if (cmd and approve) else a["cmd"]
-    
-    if approve:
-        # Execute the command
-        exec_result = execute_command(cmd_to_run)
-        a["status"] = "executed" if exec_result["success"] else "failed"
-        a["execution"] = exec_result
-        a["cmd"] = cmd_to_run  # Store the actual command that was run
-        a["note"] = (
-            f"✅ Command executed successfully (exit code {exec_result['returncode']})" 
-            if exec_result["success"] 
-            else f"❌ Command failed (exit code {exec_result['returncode']}): {exec_result['stderr']}"
-        )
-    else:
-        a["status"] = "rejected"
-        a["note"] = "❌ Rejected. Nothing was run."
-    
-    a["decided"] = time.strftime("%Y-%m-%d %H:%M:%S")
-    _save(data)
-    return a
+    # Lock held across execution too: approvals mutate cluster state and are
+    # serialized, which also keeps the pending_approval check race-free.
+    with _lock:
+        data = _load()
+        if aid not in data:
+            raise KeyError(aid)
+        a = data[aid]
+        if a["status"] != "pending_approval":
+            raise ValueError(f"already {a['status']}")
+
+        # Use override command if provided (for editable commands with placeholders)
+        cmd_to_run = cmd if (cmd and approve) else a["cmd"]
+
+        if approve:
+            # Execute the command
+            exec_result = execute_command(cmd_to_run)
+            a["status"] = "executed" if exec_result["success"] else "failed"
+            a["execution"] = exec_result
+            a["cmd"] = cmd_to_run  # Store the actual command that was run
+            a["note"] = (
+                f"✅ Command executed successfully (exit code {exec_result['returncode']})" 
+                if exec_result["success"] 
+                else f"❌ Command failed (exit code {exec_result['returncode']}): {exec_result['stderr']}"
+            )
+        else:
+            a["status"] = "rejected"
+            a["note"] = "❌ Rejected. Nothing was run."
+
+        a["decided"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        _save(data)
+        return a
 
 
 def listing(incident_id=None):
-    rows = list(_load().values())
+    with _lock:
+        rows = list(_load().values())
     return [a for a in rows if not incident_id or a["incident_id"] == incident_id]
