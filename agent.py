@@ -57,6 +57,11 @@ def classify(inc, calls):
         msg = next((e for e in t["get_events"] if re.search(r"pull image|ImagePullBackOff|ErrImagePull", e, re.IGNORECASE)), 
                    "Image pull failed")
         
+        # Extract image name and suggest a valid tag
+        image = wl['image']
+        image_base = image.rsplit(':', 1)[0] if ':' in image else image
+        suggested_image = f"{image_base}:v1" if image_base.endswith('/') or '/' in image_base else f"{image_base}:latest"
+        
         # Build fix steps based on workload kind
         fix_steps = [
             step("Confirm the tag in the registry or CI release", 
@@ -66,8 +71,8 @@ def classify(inc, calls):
         
         if wl["kind"] == "Deployment":
             fix_steps.append(step(
-                f"Point the Deployment at an existing tag (current: {wl['image']})", 
-                f"kubectl -n {ns} set image deploy/{name} {name}=<existing-tag>", 
+                f"Point the Deployment at an existing tag (current: {image})", 
+                f"kubectl -n {ns} set image deploy/{name} {name}={suggested_image}", 
                 True
             ))
             fix_steps.append(step(
@@ -82,14 +87,14 @@ def classify(inc, calls):
                 True
             ))
             fix_steps.append(step(
-                f"Recreate the Pod with the correct image tag (current: {wl['image']})", 
-                f"kubectl -n {ns} run {name} --image=\"<correct-image>\" --restart=Never", 
+                f"Recreate the Pod with the correct image tag (current: {image}, suggested: {suggested_image})", 
+                f"kubectl -n {ns} run {name} --image=\"{suggested_image}\" --restart=Never", 
                 True
             ))
         else:
             fix_steps.append(step(
-                f"Update the workload to use a valid image (current: {wl['image']})", 
-                f"kubectl -n {ns} patch {wl['kind'].lower()}/{name} --type=json -p='[{{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/image\",\"value\":\"<correct-image-tag>\"}}]'", 
+                f"Update the workload to use a valid image (current: {image}, suggested: {suggested_image})", 
+                f"kubectl -n {ns} patch {wl['kind'].lower()}/{name} --type=json -p='[{{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/image\",\"value\":\"{suggested_image}\"}}]'", 
                 True
             ))
         

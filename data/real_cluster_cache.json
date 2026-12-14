@@ -42,13 +42,13 @@
           "type": "Warning",
           "reason": "Failed",
           "message": "Error: ImagePullBackOff",
-          "timestamp": "2026-12-14T06:24:40+00:00"
+          "timestamp": "2026-12-14T06:59:36+00:00"
         },
         {
           "type": "Warning",
           "reason": "Failed",
           "message": "Error: ImagePullBackOff",
-          "timestamp": "2026-12-14T06:28:07+00:00"
+          "timestamp": "2026-12-14T06:58:11+00:00"
         }
       ],
       "logs": {},
@@ -183,7 +183,7 @@
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.",
-          "timestamp": "2026-12-14T06:23:57+00:00"
+          "timestamp": "2026-12-14T06:58:57+00:00"
         }
       ],
       "logs": {},
@@ -220,13 +220,13 @@
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: persistentvolumeclaim \"nonexistent-pvc\" not found. not found",
-          "timestamp": "2026-12-14T06:24:57+00:00"
+          "timestamp": "2026-12-14T06:59:57+00:00"
         },
         {
           "type": "Warning",
           "reason": "FailedScheduling",
           "message": "0/1 nodes are available: persistentvolumeclaim \"nonexistent-pvc\" not found. not found",
-          "timestamp": "2026-12-14T06:25:57+00:00"
+          "timestamp": "2026-12-14T06:55:57+00:00"
         }
       ],
       "logs": {},
@@ -264,5 +264,5 @@
       "endpoints": null
     }
   ],
-  "ts": 1797229734.077604
+  "ts": 1797231605.4060721
 }

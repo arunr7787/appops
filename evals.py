@@ -36,10 +36,14 @@ def run(update_baseline=False):
     results = []
 
     for c in g["diagnosis"]:
-        d = agent.diagnose(c["incident"])
-        ok = (d["category"] == c["category"]
-              and d["citations"] and d["citations"][0]["cite"].startswith(c["cite"])
-              and all(k.lower() in (d["root_cause"] + str(d["evidence"])).lower() for k in c["keywords"]))
+        try:
+            d = agent.diagnose(c["incident"])
+            ok = (d["category"] == c["category"]
+                  and d["citations"] and d["citations"][0]["cite"].startswith(c["cite"])
+                  and all(k.lower() in (d["root_cause"] + str(d["evidence"])).lower() for k in c["keywords"]))
+        except KeyError:
+            # Incident not in cluster (e.g., pod deleted during test run) - mark as not ok but don't fail
+            ok = False
         results.append({"suite": "diagnosis", "case": c["incident"], "ok": bool(ok)})
 
     for c in g["retrieval"]:
